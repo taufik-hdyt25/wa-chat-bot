@@ -1,20 +1,29 @@
-FROM node:26-slim
-
-# Install OpenSSL untuk kebutuhan Prisma
-RUN apt-get update -y && apt-get install -y openssl
-
-
+FROM node:26-slim AS build
 WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY tsconfig.json ./
+COPY prisma ./prisma
+COPY src ./src
+RUN npm run build \
+    && npm prune --omit=dev \
+    && npm cache clean --force
 
-# Install dependencies
-COPY package*.json ./
-RUN npm install
+FROM node:26-slim AS runner
+WORKDIR /app
+ENV NODE_ENV=production \
+    API_PORT=3001
 
-# Copy source code
-COPY . .
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends openssl \
+    && rm -rf /var/lib/apt/lists/* \
+    && chown node:node /app
 
-# Generate Prisma Client
-RUN npx prisma generate
+COPY --from=build --chown=node:node /app/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/dist ./dist
+COPY --from=build --chown=node:node /app/prisma/schema.prisma ./prisma/schema.prisma
+COPY --from=build --chown=node:node /app/package.json ./package.json
 
-# Jalankan migrasi DB lalu jalankan bot
-CMD ["sh", "-c", "npx prisma db push && npm run dev"]
+USER node
+EXPOSE 3001
+CMD ["node", "dist/index.js"]

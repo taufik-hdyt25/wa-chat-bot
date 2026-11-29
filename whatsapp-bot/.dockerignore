@@ -1,0 +1,14 @@
+node_modules
+dist
+.git
+.gitignore
+.env*
+*.log
+*.db
+*.db-journal
+auth_info_baileys
+.next
+coverage
+debug-msg.js
+patch.js
+test-*.js

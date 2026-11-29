@@ -19,6 +19,7 @@ services:
     environment:
       # Paksa Prisma membaca DB dari file mount
       - DATABASE_URL=file:///app/prisma/dev.db
+      - NODE_ENV=production
 
   wa-dashboard:
     build: 

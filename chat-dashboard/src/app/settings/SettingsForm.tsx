@@ -109,7 +109,7 @@ export default function SettingsForm({ userStyle, updateAction }: { userStyle: a
       <div className="pt-4 flex items-center justify-between border-t border-slate-200">
         <div>
           <h4 className="text-slate-900 font-medium text-sm">Use Slang / Bahasa Gaul</h4>
-          <p className="text-xs text-slate-500 mt-1">Mengizinkan AI menggunakan singkatan spt "yg", "dgn", "bgt".</p>
+          <p className="text-xs text-slate-500 mt-1">Mengizinkan AI menggunakan singkatan spt &quot;yg&quot;, &quot;dgn&quot;, &quot;bgt&quot;.</p>
         </div>
         <Switch name="slangUsage" defaultChecked={userStyle.slangUsage} className="data-[state=checked]:bg-blue-600" />
       </div>
