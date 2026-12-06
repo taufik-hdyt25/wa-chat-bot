@@ -143,8 +143,27 @@ async function connectToWhatsApp() {
         if (messageText) {
           console.log(`[Message] ${remoteJid} (fromMe: ${isFromMe}): ${messageText}`);
 
-          // Hapus bagian device ID (misal: 6281234:12 -> 6281234)
-          const phoneNumber = remoteJid.split('@')[0].split(':')[0];
+          // WhatsApp kini dapat mengirim chat pribadi memakai LID. Gunakan alternate JID
+          // atau mapping Baileys ke nomor telepon agar konfigurasi kontak terpilih tetap cocok.
+          let resolvedRemoteJid = remoteJid;
+          let phoneNumber = remoteJid.split('@')[0].split(':')[0];
+
+          if (!remoteJid.endsWith('@g.us') && remoteJid.endsWith('@lid')) {
+            const alternateJid = msg.key.remoteJidAlt;
+            if (alternateJid?.endsWith('@s.whatsapp.net')) {
+              resolvedRemoteJid = alternateJid;
+            } else {
+              try {
+                const mappedPhoneJid = await sock.signalRepository.lidMapping.getPNForLID(remoteJid);
+                if (mappedPhoneJid) resolvedRemoteJid = mappedPhoneJid;
+              } catch (error) {
+                console.warn(`[LID] Gagal memetakan ${remoteJid} ke nomor telepon:`, error);
+              }
+            }
+
+            phoneNumber = resolvedRemoteJid.split('@')[0].split(':')[0];
+            console.log(`[LID] ${remoteJid} dipetakan ke ${resolvedRemoteJid} (nomor ${phoneNumber})`);
+          }
 
           try {
             const pushName = msg.pushName || null;
@@ -214,6 +233,10 @@ async function connectToWhatsApp() {
             const contactAllowed = aiConfig.autoReplyScope === "all"
               || aiConfig.autoReplyContactIds.includes(contact.id);
 
+            if (!isFromMe && aiConfig.autoReplyEnabled && !contactAllowed) {
+              console.log(`[Auto reply skipped] Kontak ${contact.name || contact.phoneNumber} (ID ${contact.id}) tidak termasuk kontak terpilih.`);
+            }
+
             if (!isFromMe && aiConfig.autoReplyEnabled && contactAllowed) {
               if (contact.aiMode === "suggest_reply" || contact.aiMode === "auto_reply") {
                 console.log(`Auto reply ke ${contact.phoneNumber}...`);
@@ -273,7 +296,7 @@ async function connectToWhatsApp() {
                       await new Promise((r) => setTimeout(r, remainingDelayMs));
                     }
 
-                    await sock.sendMessage(remoteJid, { text: draft });
+                    await sock.sendMessage(resolvedRemoteJid, { text: draft });
 
                     if (shouldSimulateTyping) {
                       try {
