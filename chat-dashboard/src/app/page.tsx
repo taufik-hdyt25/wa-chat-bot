@@ -16,14 +16,20 @@ function readAiConfig() {
 }
 
 export default async function Home() {
-  const [contactsCount, messagesCount, sentRepliesCount, recentMessages] = await Promise.all([
+  const [contactsCount, messagesCount, sentRepliesCount, activeConversations] = await Promise.all([
     prisma.contact.count(),
     prisma.message.count(),
     prisma.message.count({ where: { direction: "outgoing" } }),
-    prisma.message.findMany({
-      include: { contact: true },
-      orderBy: { timestamp: "desc" },
-      take: 8,
+    prisma.contact.findMany({
+      where: { messages: { some: {} } },
+      include: {
+        messages: {
+          orderBy: { timestamp: "desc" },
+          take: 5,
+        },
+      },
+      orderBy: { updatedAt: "desc" },
+      take: 6,
     }),
   ]);
   const aiConfig = readAiConfig();
@@ -60,9 +66,9 @@ export default async function Home() {
           {[{ label: "Messages processed", value: messagesCount, tone: "text-slate-950" }, { label: "Active contacts", value: contactsCount, tone: "text-blue-600" }, { label: "AI replies sent", value: sentRepliesCount, tone: "text-emerald-600" }].map((stat) => <div key={stat.label} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"><p className="text-xs font-bold uppercase tracking-[0.15em] text-slate-400">{stat.label}</p><p className={`mt-3 text-4xl font-black ${stat.tone}`}>{stat.value}</p></div>)}
         </section>
 
-        <section className="mt-10 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-          <div className="mb-6 flex items-end justify-between"><div><p className="text-xs font-bold uppercase tracking-[0.15em] text-emerald-600">Live activity</p><h2 className="mt-1 text-2xl font-black text-slate-950">Recent conversation activity</h2></div><Link href="/contacts" className="text-sm font-bold text-blue-600 hover:text-blue-800">View all</Link></div>
-          <div className="divide-y divide-slate-100">{recentMessages.length === 0 ? <p className="py-8 text-center text-sm text-slate-500">No conversation activity yet.</p> : recentMessages.map((message) => <div key={message.id} className="flex items-center gap-4 py-4"><div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-black ${message.direction === "outgoing" ? "bg-emerald-100 text-emerald-700" : "bg-blue-100 text-blue-700"}`}>{(message.contact.name || message.contact.phoneNumber).charAt(0).toUpperCase()}</div><div className="min-w-0 flex-1"><p className="font-bold text-slate-900">{message.contact.name || message.contact.phoneNumber}</p><p className="truncate text-sm text-slate-500">{message.message}</p></div><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${message.direction === "outgoing" ? "bg-emerald-50 text-emerald-700" : "bg-blue-50 text-blue-700"}`}>{message.direction === "outgoing" ? "TH Bot" : "Incoming"}</span></div>)}</div>
+        <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:mt-10 sm:p-8">
+          <div className="mb-5 flex flex-col items-start gap-3 sm:mb-6 sm:flex-row sm:items-end sm:justify-between"><div><p className="text-xs font-bold uppercase tracking-[0.15em] text-emerald-600">Active conversations</p><h2 className="mt-1 text-xl font-black text-slate-950 sm:text-2xl">Conversation history</h2><p className="mt-1 text-sm text-slate-500">Recent chats and message history for active contacts.</p></div><Link href="/contacts" className="text-sm font-bold text-blue-600 hover:text-blue-800">View all conversations</Link></div>
+          {activeConversations.length === 0 ? <p className="py-8 text-center text-sm text-slate-500">No conversation history yet.</p> : <div className="grid gap-4 lg:grid-cols-2">{activeConversations.map((contact) => { const messages = [...contact.messages].reverse(); return <Link key={contact.id} href={`/contacts/${contact.id}`} className="min-w-0 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 transition hover:border-blue-300 hover:bg-white hover:shadow-md sm:p-5"><div className="mb-4 flex min-w-0 items-center gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-950 text-sm font-black text-white sm:h-11 sm:w-11">{(contact.name || contact.phoneNumber).charAt(0).toUpperCase()}</div><div className="min-w-0"><p className="truncate font-bold text-slate-950">{contact.name || contact.phoneNumber}</p><p className="text-xs text-slate-500">{contact.messages.length} recent messages shown</p></div></div><div className="space-y-2">{messages.map((message) => <div key={message.id} className={`flex min-w-0 ${message.direction === "outgoing" ? "justify-end" : "justify-start"}`}><div className={`max-w-[92%] overflow-hidden rounded-2xl px-3 py-2 text-sm sm:max-w-[88%] ${message.direction === "outgoing" ? "rounded-br-md bg-emerald-100 text-emerald-900" : "rounded-bl-md bg-white text-slate-700 shadow-sm"}`}><p className="mb-1 text-[10px] font-bold uppercase tracking-wide opacity-60">{message.direction === "outgoing" ? "TH Bot" : "Incoming"}</p><p className="break-words whitespace-pre-wrap">{message.message}</p></div></div>)}</div></Link>})}</div>}
         </section>
       </main>
     </div>
