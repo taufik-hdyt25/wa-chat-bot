@@ -29,11 +29,19 @@ export default function SettingsForm({
   const [minDelay, setMinDelay] = useState<number>(userStyle.replyDelayMin ?? 3);
   const [maxDelay, setMaxDelay] = useState<number>(userStyle.replyDelayMax ?? 8);
   const [typingDelayBefore, setTypingDelayBefore] = useState<number>(userStyle.typingDelayBefore ?? 2);
+  const [contactSearch, setContactSearch] = useState("");
+  const [selectedContactIds, setSelectedContactIds] = useState<number[]>(autoReplyContactIds);
+
+  const filteredContacts = contacts.filter((contact) => {
+    const query = contactSearch.trim().toLowerCase();
+    if (!query) return true;
+    return `${contact.name || ""} ${contact.phoneNumber}`.toLowerCase().includes(query);
+  });
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
-    formData.set("autoReplyContactIds", formData.getAll("autoReplyContactIds").join(","));
+    formData.set("autoReplyContactIds", selectedContactIds.join(","));
     startTransition(async () => {
       try {
         const action = updateAction || updateSettings;
@@ -70,16 +78,33 @@ export default function SettingsForm({
               Hanya kontak yang dipilih
             </label>
           </div>
+          {contacts.length > 0 && (
+            <Input
+              type="search"
+              value={contactSearch}
+              onChange={(event) => setContactSearch(event.target.value)}
+              placeholder="Cari nama atau nomor kontak..."
+              aria-label="Cari kontak auto-reply"
+              className="h-10 bg-white text-sm"
+            />
+          )}
           <div className="max-h-48 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-2 space-y-1">
             {contacts.length === 0 ? (
               <p className="p-2 text-xs text-slate-500">Belum ada kontak tersimpan.</p>
-            ) : contacts.map((contact) => (
+            ) : filteredContacts.length === 0 ? (
+              <p className="p-2 text-xs text-slate-500">Kontak tidak ditemukan.</p>
+            ) : filteredContacts.map((contact) => (
               <label key={contact.id} className="flex items-center gap-2 rounded px-2 py-1.5 hover:bg-white">
                 <input
                   type="checkbox"
                   name="autoReplyContactIds"
                   value={contact.id}
-                  defaultChecked={autoReplyContactIds.includes(contact.id)}
+                  checked={selectedContactIds.includes(contact.id)}
+                  onChange={(event) => {
+                    setSelectedContactIds((current) => event.target.checked
+                      ? [...new Set([...current, contact.id])]
+                      : current.filter((id) => id !== contact.id));
+                  }}
                 />
                 <span className="truncate text-xs text-slate-700">{contact.name || contact.phoneNumber}</span>
                 {contact.name && <span className="ml-auto text-[10px] text-slate-400">{contact.phoneNumber}</span>}

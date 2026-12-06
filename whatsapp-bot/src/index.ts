@@ -21,8 +21,30 @@ const prisma = new PrismaClient();
 let currentQR: string | null = null;
 let isConnected = false;
 let globalSock: any = null;
+let syncContactsNow: (() => Promise<void>) | null = null;
+let historyResetInProgress: Promise<void> | null = null;
 
 let reconnectTimer: NodeJS.Timeout | null = null;
+
+async function clearConversationHistory(trigger: "connect" | "disconnect") {
+  if (historyResetInProgress) return historyResetInProgress;
+
+  historyResetInProgress = prisma.$transaction([
+    prisma.aIDraft.deleteMany(),
+    prisma.message.deleteMany(),
+    prisma.memory.deleteMany(),
+    prisma.conversation.deleteMany(),
+  ]).then(() => {
+    console.log(`[History] Riwayat conversation dihapus saat WhatsApp ${trigger}.`);
+  }).catch((error) => {
+    console.error(`[History] Gagal menghapus riwayat saat WhatsApp ${trigger}:`, error);
+    throw error;
+  }).finally(() => {
+    historyResetInProgress = null;
+  });
+
+  return historyResetInProgress;
+}
 
 async function resolveWaVersion(): Promise<[number, number, number] | undefined> {
   try {
@@ -61,7 +83,7 @@ async function connectToWhatsApp() {
 
   sock.ev.on("creds.update", saveCreds);
 
-  sock.ev.on("connection.update", (update) => {
+  sock.ev.on("connection.update", async (update) => {
     const { connection, lastDisconnect, qr } = update;
 
     // Jika ada QR Code baru dari Baileys, print ke terminal
@@ -72,6 +94,7 @@ async function connectToWhatsApp() {
 
     if (connection === "close") {
       isConnected = false;
+      await clearConversationHistory("disconnect");
       const shouldReconnect =
         (lastDisconnect?.error as Boom)?.output?.statusCode !==
         DisconnectReason.loggedOut;
@@ -114,7 +137,13 @@ async function connectToWhatsApp() {
     } else if (connection === "open") {
       isConnected = true;
       currentQR = null;
-      console.log("opened connection");
+      await clearConversationHistory("connect");
+      console.log("opened connection; requesting WhatsApp contact sync...");
+      try {
+        await syncContactsNow?.();
+      } catch (error) {
+        console.error("Gagal memulai sinkronisasi kontak setelah connect:", error);
+      }
     }
   });
 
@@ -330,28 +359,63 @@ async function connectToWhatsApp() {
     }
   });
 
-  sock.ev.on("contacts.upsert", async (contacts) => {
-    console.log(`Menerima ${contacts.length} kontak dari sinkronisasi WhatsApp...`);
+  const syncContactsToDatabase = async (contacts: Array<{ id?: string; phoneNumber?: string; name?: string; notify?: string; verifiedName?: string; imgUrl?: string | null }>) => {
+    let syncedCount = 0;
+
     for (const contact of contacts) {
-      if (!contact.id || !contact.id.endsWith('@s.whatsapp.net')) continue;
-      
-      const phoneNumber = contact.id.split('@')[0].split(':')[0];
+      const rawPhoneNumber = contact.phoneNumber || (contact.id?.endsWith('@s.whatsapp.net') ? contact.id.split('@')[0] : null);
+      if (!rawPhoneNumber) continue;
+
+      const phoneNumber = rawPhoneNumber.split(':')[0];
       const name = contact.name || contact.notify || contact.verifiedName || null;
-      
-      if (!name) continue; // Jangan simpan jika tidak ada namanya (kontak anonim/belum disimpan di HP)
+      const profilePictureUrl = contact.imgUrl && contact.imgUrl !== 'changed' ? contact.imgUrl : undefined;
 
       try {
         await prisma.contact.upsert({
           where: { phoneNumber },
-          update: { name },
-          create: { phoneNumber, name },
+          update: {
+            ...(name ? { name } : {}),
+            ...(profilePictureUrl ? { profilePictureUrl } : {}),
+          },
+          create: {
+            phoneNumber,
+            name,
+            ...(profilePictureUrl ? { profilePictureUrl } : {}),
+          },
         });
+        syncedCount++;
       } catch (error) {
-        // Abaikan error duplikat atau minor saat sinkronisasi massal
+        console.warn(`[Contact sync] Gagal menyimpan ${phoneNumber}:`, error);
       }
     }
-    console.log(`Sinkronisasi kontak selesai.`);
+
+    return syncedCount;
+  };
+
+  sock.ev.on("contacts.upsert", async (contacts) => {
+    console.log(`Menerima ${contacts.length} kontak dari sinkronisasi WhatsApp...`);
+    const syncedCount = await syncContactsToDatabase(contacts);
+    console.log(`Sinkronisasi ${syncedCount} kontak selesai.`);
   });
+
+  sock.ev.on("contacts.update", async (contacts) => {
+    const syncedCount = await syncContactsToDatabase(contacts);
+    if (syncedCount > 0) console.log(`Memperbarui ${syncedCount} kontak WhatsApp.`);
+  });
+
+  sock.ev.on("messaging-history.set", async ({ contacts }) => {
+    if (contacts?.length) {
+      const syncedCount = await syncContactsToDatabase(contacts);
+      console.log(`Sinkronisasi history WhatsApp menyimpan ${syncedCount} kontak.`);
+    }
+  });
+
+  syncContactsNow = async () => {
+    if (!isConnected) throw new Error("WhatsApp belum terhubung");
+    console.log("Sinkronisasi kontak manual dimulai...");
+    await sock.resyncAppState(["regular_high", "regular_low"], false);
+    console.log("Permintaan sinkronisasi kontak manual selesai dikirim ke WhatsApp.");
+  };
 }
 
 // Setup Express server for API integrations (like broadcast)
@@ -483,6 +547,19 @@ app.get('/status', (req, res) => {
     connected: isConnected,
     qr: currentQR
   });
+});
+
+app.post('/sync-contacts', async (req, res) => {
+  try {
+    if (!syncContactsNow) {
+      return res.status(503).json({ error: "WhatsApp belum terhubung" });
+    }
+    await syncContactsNow();
+    return res.json({ success: true, message: "Sinkronisasi kontak WhatsApp dimulai" });
+  } catch (error: any) {
+    console.error("Contact sync error:", error);
+    return res.status(503).json({ error: error?.message || "Gagal sinkronisasi kontak" });
+  }
 });
 
 app.post('/restart', (req, res) => {
