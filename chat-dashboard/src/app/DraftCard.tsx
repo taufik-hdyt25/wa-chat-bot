@@ -36,7 +36,7 @@ export default function DraftCard({
     try {
       await sendAction(formData);
       toast.success("Reply sent successfully!");
-    } catch (err) {
+    } catch {
       toast.error("Failed to send reply");
     } finally {
       setIsSending(false);
@@ -50,7 +50,7 @@ export default function DraftCard({
       try {
         await deleteAction(formData);
         toast.success("Draft deleted");
-      } catch (err) {
+      } catch {
         toast.error("Failed to delete draft");
       }
     });

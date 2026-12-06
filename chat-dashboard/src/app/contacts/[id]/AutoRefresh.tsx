@@ -27,7 +27,7 @@ export default function AutoRefresh({ contactId, latestMessageId }: { contactId:
             router.refresh();
           }
         }
-      } catch (err) {
+      } catch {
         // silently ignore fetch errors
       }
     }, 3000); // Poll every 3 seconds

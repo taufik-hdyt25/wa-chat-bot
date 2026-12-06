@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
-import { revalidatePath } from "next/cache";
+import { readFileSync } from "node:fs";
 import ConnectionStatus from "./ConnectionStatus";
 
 import SettingsForm from "./SettingsForm";
@@ -16,6 +16,16 @@ export default async function SettingsPage() {
     userStyle = await prisma.userStyle.create({ data: {} });
   }
 
+  let aiConfig = { autoReplyEnabled: false, autoReplyScope: "all", autoReplyContactIds: [] as number[] };
+  try {
+    aiConfig = { ...aiConfig, ...JSON.parse(readFileSync("/app/prisma/ai-config.json", "utf8")) };
+  } catch {}
+
+  const contacts = await prisma.contact.findMany({
+    select: { id: true, name: true, phoneNumber: true },
+    orderBy: { updatedAt: "desc" },
+  });
+
   return (
     <div className="min-h-screen bg-[#f4f7fb] text-slate-700 font-sans">
       {/* Header */}
@@ -28,7 +38,7 @@ export default async function SettingsPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
               </svg>
             </div>
-            <h1 className="text-lg sm:text-xl font-bold text-slate-900">AI Configuration</h1>
+            <h1 className="text-lg sm:text-xl font-bold text-slate-900">TH Bot Settings</h1>
           </div>
           <nav className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-sm font-medium">
             <Link href="/" className="text-slate-500 hover:text-slate-900 transition-colors">Dashboard</Link>
@@ -46,12 +56,19 @@ export default async function SettingsPage() {
         <div className="mb-10">
           <h2 className="text-2xl font-bold text-slate-900 mb-2">Personal Writing Style</h2>
           <p className="text-slate-500 text-sm">
-            Configure how you want the AI to sound when replying to your WhatsApp messages.
+            Configure how TH Bot speaks and replies on your behalf.
           </p>
         </div>
 
         <div className="bg-slate-50 shadow-sm border border-slate-100 rounded-3xl border border-slate-200 p-8 shadow-xl">
-          <SettingsForm userStyle={userStyle} updateAction={updateSettings} />
+          <SettingsForm
+            userStyle={userStyle}
+            autoReplyEnabled={aiConfig.autoReplyEnabled}
+            autoReplyScope={aiConfig.autoReplyScope as "all" | "selected"}
+            autoReplyContactIds={aiConfig.autoReplyContactIds}
+            contacts={contacts}
+            updateAction={updateSettings}
+          />
         </div>
       </main>
     </div>

@@ -52,7 +52,7 @@ export default function ChatInput({ contactId, sendMessageAction }: {
       setMessage("");
       setSelectedFile(null);
       toast.success("Message sent successfully!");
-    } catch (err) {
+    } catch {
       toast.error("Failed to send message.");
     } finally {
       setIsSending(false);

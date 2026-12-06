@@ -32,7 +32,7 @@ export default function LoginPage() {
       } else {
         setError(data.error || 'Username atau password salah.');
       }
-    } catch (err: any) {
+    } catch {
       setError('Gagal menghubungi server. Periksa koneksi Anda.');
     } finally {
       setLoading(false);
@@ -56,7 +56,7 @@ export default function LoginPage() {
             WA Bot Dashboard
           </h1>
           <p className="text-xs text-slate-500 font-medium">
-            Masuk untuk memantau pesan WhatsApp dan konfigurasi AI
+            Masuk untuk memantau percakapan WhatsApp dan mengatur TH Bot
           </p>
         </div>
 

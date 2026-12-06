@@ -4,7 +4,7 @@ import { PrismaClient } from "@prisma/client";
 // Inisialisasi Groq Client
 const groq = new Groq({ apiKey: process.env.AI_API_KEY });
 
-export async function generateAIDraft(
+export async function generateAIReply(
   prisma: PrismaClient,
   messageId: number,
   contactId: number,
@@ -99,24 +99,14 @@ Balas HANYA dengan teks pesan yang ingin dikirim. Tanpa tanda kutip, tanpa basa-
 
     const draftText = chatCompletion.choices[0]?.message?.content || "";
 
-    // 7. Simpan Draft ke Database
-    await prisma.aIDraft.create({
-      data: {
-        contactId,
-        incomingMessageId: messageId,
-        draft: draftText.trim(),
-        status: "pending",
-      },
-    });
-
-    console.log(`[AI Draft Generated for ${contact.phoneNumber}]: ${draftText.trim()}`);
+    console.log(`[TH Bot Reply Generated for ${contact.phoneNumber}]: ${draftText.trim()}`);
 
     return draftText.trim();
   } catch (error: any) {
     if (error?.status === 429) {
       console.log(`[AI Error] Rate Limit Groq tercapai. Silakan tunggu beberapa saat.`);
     } else {
-      console.error("Failed to generate AI Draft:", error?.message || error);
+      console.error("Failed to generate TH Bot reply:", error?.message || error);
     }
     return null;
   }

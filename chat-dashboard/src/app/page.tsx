@@ -1,147 +1,69 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
-import { revalidatePath } from "next/cache";
-import DraftCard from "./DraftCard";
+import { readFileSync } from "node:fs";
 
 export const dynamic = "force-dynamic";
 
+function readAiConfig() {
+  try {
+    return JSON.parse(readFileSync("/app/prisma/ai-config.json", "utf8")) as {
+      autoReplyEnabled?: boolean;
+      autoReplyScope?: "all" | "selected";
+    };
+  } catch {
+    return { autoReplyEnabled: false, autoReplyScope: "all" as const };
+  }
+}
+
 export default async function Home() {
-  async function deleteDraft(formData: FormData) {
-    "use server";
-    const draftId = parseInt(formData.get("draftId") as string);
-    await prisma.aIDraft.delete({ where: { id: draftId } });
-    revalidatePath("/");
-  }
-
-  async function sendDraftReply(formData: FormData) {
-    "use server";
-    const draftId = parseInt(formData.get("draftId") as string);
-    const draftText = formData.get("draftText") as string;
-    const contactId = parseInt(formData.get("contactId") as string);
-
-    try {
-      const res = await fetch("http://localhost:3001/broadcast", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: draftText,
-          contactIds: [contactId]
-        })
-      });
-      if (res.ok) {
-        await prisma.aIDraft.update({
-          where: { id: draftId },
-          data: { status: "sent" }
-        });
-      }
-    } catch (e) {
-      console.error("Failed to send draft reply:", e);
-    }
-    revalidatePath("/");
-  }
-
-  // Fetch real data from shared SQLite database
-  const contactsCount = await prisma.contact.count();
-  const messagesCount = await prisma.message.count();
-  const pendingDraftsCount = await prisma.aIDraft.count({
-    where: { status: "pending" },
-  });
-
-  const recentDrafts = await prisma.aIDraft.findMany({
-    where: { status: "pending" },
-    include: {
-      contact: true,
-      incomingMessage: true,
-    },
-    orderBy: { createdAt: "desc" },
-    take: 5,
-  });
+  const [contactsCount, messagesCount, sentRepliesCount, recentMessages] = await Promise.all([
+    prisma.contact.count(),
+    prisma.message.count(),
+    prisma.message.count({ where: { direction: "outgoing" } }),
+    prisma.message.findMany({
+      include: { contact: true },
+      orderBy: { timestamp: "desc" },
+      take: 8,
+    }),
+  ]);
+  const aiConfig = readAiConfig();
 
   return (
-    <div className="min-h-screen bg-[#f4f7fb] text-slate-700 font-sans">
-      {/* Header */}
-      <header className="border-b border-slate-200 bg-white shadow-sm border border-slate-100/50 backdrop-blur-md sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 sm:py-0 min-h-20 flex flex-col sm:flex-row items-center justify-between gap-4 sm:gap-0">
-          <div className="flex items-center gap-3 w-full sm:w-auto justify-center sm:justify-start">
-            <div className="w-10 h-10 flex flex-shrink-0 items-center justify-center rounded-xl overflow-hidden shadow-sm">
-              <img src="/logo.png" alt="Logo" className="w-full h-full object-cover" />
-            </div>
-            <h1 className="text-lg sm:text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-green-500 to-emerald-600 text-center sm:text-left">
-              Personal AI Assistant
-            </h1>
-          </div>
-          <nav className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-sm font-medium w-full sm:w-auto">
-            <Link href="/" className="text-blue-600">Dashboard</Link>
-            <Link href="/contacts" className="text-slate-500 hover:text-slate-900 transition-colors">Conversations</Link>
-            <Link href="/settings" className="text-slate-500 hover:text-slate-900 transition-colors">Settings</Link>
-            <a href="/api/auth/logout" className="text-rose-600 hover:text-rose-700 transition-colors text-xs font-bold px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200/60">Keluar</a>
+    <div className="min-h-screen bg-[#f7f9fc] text-slate-700">
+      <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl">
+        <div className="mx-auto flex min-h-20 max-w-7xl items-center justify-between gap-6 px-4 sm:px-6">
+          <Link href="/" className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-950 text-sm font-black tracking-tight text-white shadow-lg shadow-slate-900/20">TH</div>
+            <div><p className="text-lg font-extrabold tracking-tight text-slate-950">TH Bot</p><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-400">WhatsApp AI</p></div>
+          </Link>
+          <nav className="flex items-center gap-5 text-sm font-semibold">
+            <Link href="/" className="text-slate-950">Overview</Link>
+            <Link href="/contacts" className="text-slate-500 transition hover:text-slate-950">Conversations</Link>
+            <Link href="/settings" className="text-slate-500 transition hover:text-slate-950">Settings</Link>
+            <a href="/api/auth/logout" className="rounded-xl bg-slate-100 px-3 py-2 text-xs text-slate-600 transition hover:bg-slate-200">Logout</a>
           </nav>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
-        <div className="bg-gradient-to-r from-blue-500 to-purple-600 rounded-sm p-8 mb-10 text-white shadow-md relative overflow-hidden">
-          <div className="relative z-10">
-            <h2 className="text-3xl font-bold mb-2">Welcome back!</h2>
-            <p className="text-blue-50 text-sm">Here&apos;s what&apos;s happening with your WhatsApp automation today.</p>
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12">
+        <section className="relative overflow-hidden rounded-[2rem] bg-slate-950 px-6 py-10 text-white shadow-2xl shadow-slate-900/10 sm:px-10">
+          <div className="relative z-10 max-w-2xl">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-bold text-emerald-300"><span className={`h-2 w-2 rounded-full ${aiConfig.autoReplyEnabled ? "bg-emerald-400" : "bg-amber-400"}`} />{aiConfig.autoReplyEnabled ? "AI automation active" : "AI automation paused"}</div>
+            <h1 className="text-3xl font-black tracking-tight sm:text-5xl">Your conversations, handled by TH Bot.</h1>
+            <p className="mt-4 max-w-xl text-sm leading-6 text-slate-300 sm:text-base">TH Bot replies naturally on your behalf. No approval queue, no manual draft review — just configure your contacts and let the AI work.</p>
+            <div className="mt-7 flex flex-wrap gap-3"><Link href="/settings" className="rounded-xl bg-white px-5 py-3 text-sm font-bold text-slate-950 transition hover:bg-emerald-300">Configure AI</Link><Link href="/contacts" className="rounded-xl border border-white/20 px-5 py-3 text-sm font-bold text-white transition hover:bg-white/10">Open conversations</Link></div>
           </div>
-          <div className="absolute right-8 top-1/2 -translate-y-1/2 opacity-20 hidden md:block">
-            <div className="w-24 h-24 bg-white/20 rounded-sm flex items-center justify-center backdrop-blur-sm transform rotate-12">
-               <svg className="w-12 h-12 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
-               </svg>
-            </div>
-          </div>
-        </div>
+          <div className="absolute -right-20 -top-28 h-80 w-80 rounded-full bg-emerald-400/20 blur-3xl" /><div className="absolute -bottom-40 right-20 h-80 w-80 rounded-full bg-blue-500/20 blur-3xl" />
+        </section>
 
-        {/* Stats Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
-          <div className="bg-slate-50 shadow-sm rounded-sm p-6 border border-slate-200 relative overflow-hidden group">
-            <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
-            <p className="text-sm font-medium text-slate-500 mb-1">Messages Processed</p>
-            <h3 className="text-4xl font-bold text-slate-900">{messagesCount}</h3>
-          </div>
-          <div className="bg-slate-50 shadow-sm rounded-sm p-6 border border-slate-200 relative overflow-hidden group">
-            <div className="absolute inset-0 bg-gradient-to-br from-indigo-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
-            <p className="text-sm font-medium text-slate-500 mb-1">Active Contacts</p>
-            <h3 className="text-4xl font-bold text-slate-900">{contactsCount}</h3>
-          </div>
-          <div className="bg-gradient-to-br from-blue-600 to-indigo-600 rounded-sm p-6 relative overflow-hidden shadow-xl shadow-blue-900/20">
-            <p className="text-sm font-medium text-blue-100 mb-1">Pending AI Drafts</p>
-            <h3 className="text-4xl font-bold text-slate-900">{pendingDraftsCount}</h3>
-            <div className="absolute -right-6 -bottom-6 opacity-20">
-              <svg className="w-32 h-32" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z" />
-              </svg>
-            </div>
-          </div>
-        </div>
+        <section className="mt-8 grid gap-4 sm:grid-cols-3">
+          {[{ label: "Messages processed", value: messagesCount, tone: "text-slate-950" }, { label: "Active contacts", value: contactsCount, tone: "text-blue-600" }, { label: "AI replies sent", value: sentRepliesCount, tone: "text-emerald-600" }].map((stat) => <div key={stat.label} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"><p className="text-xs font-bold uppercase tracking-[0.15em] text-slate-400">{stat.label}</p><p className={`mt-3 text-4xl font-black ${stat.tone}`}>{stat.value}</p></div>)}
+        </section>
 
-        {/* Drafts Section */}
-        <h3 className="text-xl font-semibold text-slate-900 mb-6 flex items-center gap-2">
-          <svg className="w-5 h-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
-          </svg>
-          Needs Your Approval
-        </h3>
-        
-        {recentDrafts.length === 0 ? (
-          <div className="bg-slate-50 shadow-sm rounded-sm p-12 border border-slate-200 text-center">
-            <p className="text-slate-500">All caught up! No pending AI drafts.</p>
-          </div>
-        ) : (
-          <div className="grid gap-6">
-            {recentDrafts.map((draft) => (
-              <DraftCard 
-                key={draft.id} 
-                draft={draft} 
-                deleteAction={deleteDraft} 
-                sendAction={sendDraftReply} 
-              />
-            ))}
-          </div>
-        )}
+        <section className="mt-10 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+          <div className="mb-6 flex items-end justify-between"><div><p className="text-xs font-bold uppercase tracking-[0.15em] text-emerald-600">Live activity</p><h2 className="mt-1 text-2xl font-black text-slate-950">Recent conversation activity</h2></div><Link href="/contacts" className="text-sm font-bold text-blue-600 hover:text-blue-800">View all</Link></div>
+          <div className="divide-y divide-slate-100">{recentMessages.length === 0 ? <p className="py-8 text-center text-sm text-slate-500">No conversation activity yet.</p> : recentMessages.map((message) => <div key={message.id} className="flex items-center gap-4 py-4"><div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-black ${message.direction === "outgoing" ? "bg-emerald-100 text-emerald-700" : "bg-blue-100 text-blue-700"}`}>{(message.contact.name || message.contact.phoneNumber).charAt(0).toUpperCase()}</div><div className="min-w-0 flex-1"><p className="font-bold text-slate-900">{message.contact.name || message.contact.phoneNumber}</p><p className="truncate text-sm text-slate-500">{message.message}</p></div><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${message.direction === "outgoing" ? "bg-emerald-50 text-emerald-700" : "bg-blue-50 text-blue-700"}`}>{message.direction === "outgoing" ? "TH Bot" : "Incoming"}</span></div>)}</div>
+        </section>
       </main>
     </div>
   );

@@ -24,7 +24,7 @@ export default function ConnectionStatus() {
         } else {
           setError("Failed to fetch status");
         }
-      } catch (err) {
+      } catch {
         setError("Bot offline");
       }
     };
@@ -65,7 +65,7 @@ export default function ConnectionStatus() {
                     await fetch("/api/restart", { method: "POST" });
                     toast.success("Disconnected successfully!", { id: toastId });
                     setShowQR(true);
-                  } catch (e) {
+                  } catch {
                     toast.error("Failed to disconnect", { id: toastId });
                   }
                 }}
@@ -119,7 +119,7 @@ export default function ConnectionStatus() {
                       await fetch("/api/restart", { method: "POST" });
                       toast.success("Bot restarted!", { id: toastId });
                       setShowQR(true);
-                    } catch (e) {
+                    } catch {
                       toast.error("Failed to restart bot", { id: toastId });
                     }
                   }}

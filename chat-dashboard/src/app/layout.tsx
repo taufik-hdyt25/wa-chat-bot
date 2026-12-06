@@ -9,8 +9,8 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "WA Bot Dashboard",
-  description: "Personal WhatsApp AI Assistant Dashboard",
+  title: "TH Bot | WhatsApp AI",
+  description: "TH Bot autonomous WhatsApp AI dashboard",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

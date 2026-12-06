@@ -2,6 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { writeFileSync } from "node:fs";
 
 export async function updateSettings(formData: FormData) {
   try {
@@ -12,6 +13,13 @@ export async function updateSettings(formData: FormData) {
     const replyDelayMax = isNaN(rawMax) ? 8 : Math.max(0, rawMax);
     const typingDelayBefore = isNaN(rawTypingBefore) ? 2 : Math.max(0, rawTypingBefore);
     const simulateTyping = formData.get("simulateTyping") === "on";
+    const autoReplyEnabled = formData.get("autoReplyEnabled") === "on";
+    const autoReplyScope = formData.get("autoReplyScope") === "selected" ? "selected" : "all";
+    const rawContactIds = String(formData.get("autoReplyContactIds") || "").trim();
+    const autoReplyContactIds = rawContactIds
+      ? rawContactIds.split(",").map((value) => Number(value.trim())).filter((id) => Number.isInteger(id) && id > 0)
+      : [];
+    writeFileSync("/app/prisma/ai-config.json", JSON.stringify({ autoReplyEnabled, autoReplyScope, autoReplyContactIds }, null, 2));
 
     let userStyle = await prisma.userStyle.findFirst();
     if (!userStyle) {

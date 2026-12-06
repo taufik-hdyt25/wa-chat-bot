@@ -40,7 +40,7 @@ export default function EditSettingsModal({
       await updateContactSettings(contact.id, formData);
       toast.success("Contact settings updated!");
       setIsOpen(false);
-    } catch (err) {
+    } catch {
       toast.error("Failed to update settings.");
     } finally {
       setIsPending(false);
@@ -67,14 +67,14 @@ export default function EditSettingsModal({
 
         <form onSubmit={handleSubmit} className="space-y-6 pt-4">
           <div className="space-y-2">
-            <label className="text-sm font-medium text-slate-600">AI Response Mode</label>
+            <label className="text-sm font-medium text-slate-600">TH Bot Response Mode</label>
             <Select name="aiMode" defaultValue={contact.aiMode}>
               <SelectTrigger className="bg-slate-50 text-slate-900 focus:ring-blue-500">
                 <SelectValue placeholder="Pilih Mode" />
               </SelectTrigger>
               <SelectContent className="bg-slate-50 border border-slate-200 text-slate-900 rounded-sm">
                 <SelectItem value="auto_reply">Auto Reply (Bot membalas langsung)</SelectItem>
-                <SelectItem value="suggest_reply">Suggest Reply (Buat draf saja)</SelectItem>
+                <SelectItem value="suggest_reply">AI Reply (TH Bot membalas otomatis)</SelectItem>
                 <SelectItem value="manual">Manual (Matikan AI untuk kontak ini)</SelectItem>
               </SelectContent>
             </Select>

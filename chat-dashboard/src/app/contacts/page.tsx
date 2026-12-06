@@ -30,7 +30,7 @@ export default async function ContactsPage() {
               </svg>
             </Link>
             <h1 className="text-lg sm:text-xl font-bold text-slate-900">
-              Contacts & History
+              TH Bot Conversations
             </h1>
             <div className="flex items-center gap-2 ml-0 sm:ml-4 mt-2 sm:mt-0">
               <AddContactModal />

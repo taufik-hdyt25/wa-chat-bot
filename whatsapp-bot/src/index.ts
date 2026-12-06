@@ -2,14 +2,17 @@ import {
   makeWASocket,
   useMultiFileAuthState,
   DisconnectReason,
+  fetchLatestWaWebVersion,
+  fetchLatestBaileysVersion,
 } from "@whiskeysockets/baileys";
 import { Boom } from "@hapi/boom";
 import * as dotenv from "dotenv";
 import { PrismaClient } from "@prisma/client";
 import qrcode from "qrcode-terminal";
-import { generateAIDraft } from "./ai.js";
+import { generateAIReply } from "./ai.js";
 import express from "express";
 import cors from "cors";
+import fs from "node:fs";
 
 dotenv.config();
 
@@ -19,12 +22,39 @@ let currentQR: string | null = null;
 let isConnected = false;
 let globalSock: any = null;
 
+let reconnectTimer: NodeJS.Timeout | null = null;
+
+async function resolveWaVersion(): Promise<[number, number, number] | undefined> {
+  try {
+    const { version } = await fetchLatestWaWebVersion({});
+    console.log("Using WA Web version:", version);
+    return version;
+  } catch (err: any) {
+    console.warn("fetchLatestWaWebVersion failed, falling back:", err?.message || err);
+  }
+  try {
+    const { version } = await fetchLatestBaileysVersion();
+    console.log("Using Baileys latest version:", version);
+    return version;
+  } catch (err: any) {
+    console.warn("fetchLatestBaileysVersion failed, using default:", err?.message || err);
+  }
+  return undefined;
+}
+
 async function connectToWhatsApp() {
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+  }
+
   const { state, saveCreds } = await useMultiFileAuthState("auth_info_baileys");
+  const version = await resolveWaVersion();
 
   const sock = makeWASocket({
+    ...(version ? { version } : {}),
     auth: state,
-    browser: ["Personal AI Bot", "Chrome", "1.0.0"],
+    browser: ["TH Bot", "Chrome", "1.0.0"],
   });
   
   globalSock = sock;
@@ -53,7 +83,12 @@ async function connectToWhatsApp() {
       );
 
       if (shouldReconnect) {
-        connectToWhatsApp();
+        if (!reconnectTimer) {
+          reconnectTimer = setTimeout(() => {
+            reconnectTimer = null;
+            connectToWhatsApp();
+          }, 3000);
+        }
       } else {
         // If logged out, delete session and restart
         console.log("Session invalid or logged out. Resetting...");
@@ -174,12 +209,13 @@ async function connectToWhatsApp() {
 
             console.log(`Pesan disimpan ke DB dengan ID: ${savedMessage.id}`);
 
-            // 3. Jika pesan masuk, buat Draft
-            if (!isFromMe) {
-              if (contact.aiMode === "suggest_reply") {
-                console.log(`Membuat draft balasan AI untuk kontak ${contact.phoneNumber}...`);
-                await generateAIDraft(prisma, savedMessage.id, contact.id, messageText);
-              } else if (contact.aiMode === "auto_reply") {
+            // 3. Jika pesan masuk dan diizinkan, TH Bot membalas otomatis
+            const aiConfig = readAiConfig();
+            const contactAllowed = aiConfig.autoReplyScope === "all"
+              || aiConfig.autoReplyContactIds.includes(contact.id);
+
+            if (!isFromMe && aiConfig.autoReplyEnabled && contactAllowed) {
+              if (contact.aiMode === "suggest_reply" || contact.aiMode === "auto_reply") {
                 console.log(`Auto reply ke ${contact.phoneNumber}...`);
                 const startTime = Date.now();
 
@@ -207,7 +243,7 @@ async function connectToWhatsApp() {
                 }
 
                 // Jalankan pembuatan draft AI secara paralel
-                const draftPromise = generateAIDraft(prisma, savedMessage.id, contact.id, messageText);
+                const draftPromise = generateAIReply(prisma, savedMessage.id, contact.id, messageText);
 
                 // Tahap 1: Waktu membaca / jeda diam (status tidak langsung mengetik)
                 if (readDelayMs > 0) {
@@ -227,14 +263,7 @@ async function connectToWhatsApp() {
 
                 const draft = await draftPromise;
                 if (draft) {
-                  if (draft.includes("[Approval Required]")) {
-                    console.log(`Pesan memerlukan approval. Menunda auto-reply.`);
-                    if (shouldSimulateTyping) {
-                      try {
-                        await sock.sendPresenceUpdate('paused', remoteJid);
-                      } catch (e) {}
-                    }
-                  } else {
+                  {
                     // Tahap 3: Hitung sisa durasi mengetik hingga target total delay terpenuhi
                     const elapsedMs = Date.now() - startTime;
                     const remainingDelayMs = Math.max(0, targetMs - elapsedMs);
@@ -252,13 +281,7 @@ async function connectToWhatsApp() {
                       } catch (e) {}
                     }
                     
-                    // Update status draft menjadi sent agar tidak muncul di dashboard 'Needs Your Approval'
-                    await prisma.aIDraft.updateMany({
-                      where: { incomingMessageId: savedMessage.id },
-                      data: { status: "sent" },
-                    });
-
-                    // Simpan pesan AI ke database agar muncul di history
+                    // Simpan pesan TH Bot ke database agar muncul di history
                     await prisma.message.create({
                       data: {
                         contactId: contact.id,
@@ -376,6 +399,62 @@ app.post('/broadcast', async (req, res) => {
   }
 });
 
+
+app.post('/send', async (req, res) => {
+  try {
+    const expectedKey = process.env.WA_BOT_SECRET;
+    const providedKey = req.headers['x-api-key'];
+    if (!expectedKey || providedKey !== expectedKey) {
+      return res.status(401).json({ error: "Unauthorized" });
+    }
+    const { phone, message } = req.body || {};
+    const digits = String(phone || "").replace(/D/g, "");
+    if (!digits || !message) {
+      return res.status(400).json({ error: "phone and message are required" });
+    }
+    if (!globalSock || !isConnected) {
+      return res.status(503).json({ error: "WhatsApp not connected" });
+    }
+    const normalized = digits.startsWith("0") ? "62" + digits.slice(1) : digits;
+    const jid = normalized + "@s.whatsapp.net";
+    await globalSock.sendMessage(jid, { text: String(message) });
+    return res.json({ success: true, to: normalized });
+  } catch (err: any) {
+    console.error("Error in /send:", err);
+    return res.status(500).json({ error: err?.message || "Failed to send" });
+  }
+});
+
+
+app.get('/ai-config', (req, res) => {
+  const expectedKey = process.env.WA_BOT_SECRET;
+  const providedKey = req.headers['x-api-key'];
+  if (!expectedKey || providedKey !== expectedKey) {
+    return res.status(401).json({ error: "Unauthorized" });
+  }
+  return res.json(readAiConfig());
+});
+
+app.post('/ai-config', (req, res) => {
+  const expectedKey = process.env.WA_BOT_SECRET;
+  const providedKey = req.headers['x-api-key'];
+  if (!expectedKey || providedKey !== expectedKey) {
+    return res.status(401).json({ error: "Unauthorized" });
+  }
+  const { autoReplyEnabled, autoReplyScope, autoReplyContactIds } = req.body || {};
+  if (typeof autoReplyEnabled !== "boolean") {
+    return res.status(400).json({ error: "autoReplyEnabled boolean is required" });
+  }
+  if (autoReplyScope !== undefined && autoReplyScope !== "all" && autoReplyScope !== "selected") {
+    return res.status(400).json({ error: "autoReplyScope must be all or selected" });
+  }
+  if (autoReplyContactIds !== undefined && (!Array.isArray(autoReplyContactIds) || autoReplyContactIds.some((id: unknown) => !Number.isInteger(Number(id)) || Number(id) <= 0))) {
+    return res.status(400).json({ error: "autoReplyContactIds must be an array of positive integers" });
+  }
+  const config = writeAiConfig({ autoReplyEnabled, autoReplyScope, autoReplyContactIds });
+  return res.json(config);
+});
+
 app.get('/status', (req, res) => {
   res.json({
     connected: isConnected,
@@ -408,6 +487,41 @@ app.post('/restart', (req, res) => {
     });
   });
 });
+
+
+const AI_CONFIG_PATH = "/app/prisma/ai-config.json";
+type AiConfig = {
+  autoReplyEnabled: boolean;
+  autoReplyScope: "all" | "selected";
+  autoReplyContactIds: number[];
+};
+
+function normalizeAiConfig(value: any): AiConfig {
+  const scope = value?.autoReplyScope === "selected" ? "selected" : "all";
+  const ids = Array.isArray(value?.autoReplyContactIds)
+    ? value.autoReplyContactIds.map(Number).filter((id: number) => Number.isInteger(id) && id > 0)
+    : [];
+  return {
+    autoReplyEnabled: value?.autoReplyEnabled === true,
+    autoReplyScope: scope,
+    autoReplyContactIds: Array.from(new Set(ids)),
+  };
+}
+
+function readAiConfig(): AiConfig {
+  try {
+    const raw = fs.readFileSync(AI_CONFIG_PATH, "utf8");
+    return normalizeAiConfig(JSON.parse(raw));
+  } catch {
+    return normalizeAiConfig({});
+  }
+}
+
+function writeAiConfig(config: Partial<AiConfig>): AiConfig {
+  const next = normalizeAiConfig({ ...readAiConfig(), ...config });
+  fs.writeFileSync(AI_CONFIG_PATH, JSON.stringify(next, null, 2));
+  return next;
+}
 
 const PORT = process.env.API_PORT || 3001;
 app.listen(PORT, () => {
