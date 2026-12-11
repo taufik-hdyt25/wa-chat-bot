@@ -1,5 +1,9 @@
 {
-  "autoReplyEnabled": false,
-  "autoReplyScope": "all",
-  "autoReplyContactIds": []
+  "autoReplyEnabled": true,
+  "autoReplyScope": "selected",
+  "autoReplyContactIds": [
+    2,
+    79,
+    651
+  ]
 }
