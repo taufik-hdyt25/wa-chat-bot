@@ -1,0 +1,70 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wa-chat-bot-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Validate bot
+        working-directory: whatsapp-bot
+        run: |
+          npm ci --ignore-scripts
+          npx prisma generate
+          npm test
+          npm run build
+      - name: Validate dashboard
+        working-directory: chat-dashboard
+        run: |
+          npm ci --ignore-scripts
+          npx prisma generate
+          npm run lint
+          npm run build
+      - run: docker compose config --quiet
+
+  deploy:
+    needs: validate
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Deploy and verify
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          : "${VPS_HOST:?}" "${VPS_USER:?}" "${VPS_SSH_KEY:?}" "${VPS_KNOWN_HOSTS:?}"
+          umask 077; d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
+          printf '%s\n' "$VPS_SSH_KEY" > "$d/key"; printf '%s\n' "$VPS_KNOWN_HOSTS" > "$d/known_hosts"
+          ssh -T -i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$d/known_hosts" -l "$VPS_USER" "$VPS_HOST" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          cd /home/th-agent/projects/wa-chat-bot
+          git fetch origin main; git merge --ff-only origin/main
+          docker compose up -d --build --remove-orphans
+          docker compose ps
+          curl -fsS --retry 20 --retry-delay 3 -o /dev/null http://127.0.0.1:3001/
+          curl -fsS --retry 20 --retry-delay 3 -o /dev/null http://127.0.0.1:3333/
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+          REMOTE
