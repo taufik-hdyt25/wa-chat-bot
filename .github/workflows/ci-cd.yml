@@ -60,6 +60,6 @@ jobs:
           git fetch origin main; git merge --ff-only origin/main
           docker compose up -d --build --remove-orphans
           docker compose ps
-          curl -fsS --retry-all-errors --retry 20 --retry-delay 3 -o /dev/null http://127.0.0.1:3001/
+          curl -fsS --retry-all-errors --retry 20 --retry-delay 3 -o /dev/null http://127.0.0.1:3001/status
           curl -fsS --retry-all-errors --retry 20 --retry-delay 3 -o /dev/null http://127.0.0.1:3333/
           test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
