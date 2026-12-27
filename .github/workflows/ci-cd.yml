@@ -44,21 +44,11 @@ jobs:
   deploy:
     needs: validate
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, thvps]
     timeout-minutes: 35
     steps:
       - name: Deploy and verify
-        env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: |
-          set -euo pipefail
-          : "${VPS_HOST:?}" "${VPS_USER:?}" "${VPS_SSH_KEY:?}" "${VPS_KNOWN_HOSTS:?}"
-          umask 077; d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
-          printf '%s\n' "$VPS_SSH_KEY" > "$d/key"; printf '%s\n' "$VPS_KNOWN_HOSTS" > "$d/known_hosts"
-          ssh -T -i "$d/key" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$d/known_hosts" -l "$VPS_USER" "$VPS_HOST" 'bash -s' <<'REMOTE'
           set -euo pipefail
           cd /home/th-agent/projects/wa-chat-bot
           git fetch origin main; git merge --ff-only origin/main
@@ -67,4 +57,3 @@ jobs:
           curl -fsS --retry 20 --retry-delay 3 -o /dev/null http://127.0.0.1:3001/
           curl -fsS --retry 20 --retry-delay 3 -o /dev/null http://127.0.0.1:3333/
           test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
-          REMOTE
