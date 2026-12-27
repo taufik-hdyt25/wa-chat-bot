@@ -44,7 +44,7 @@ jobs:
           DASHBOARD_USER: ci
           DASHBOARD_PASS: ci
         run: |
-          touch whatsapp-bot/.env chat-dashboard/.env
+          touch .env whatsapp-bot/.env chat-dashboard/.env
           docker compose config --quiet
 
   deploy:
