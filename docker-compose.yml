@@ -8,10 +8,10 @@ services:
     ports:
       - "127.0.0.1:3001:3001"
     volumes:
-      # Mount folder prisma agar DB persisten & tersinkronisasi
-      - ./whatsapp-bot/prisma:/app/prisma
+      # Mount folder data persisten di luar workspace
+      - "${WA_DATA_DIR:-/srv/data/wa-chat-bot}/whatsapp-bot/prisma:/app/prisma"
       # Mount session WA agar tidak perlu scan ulang setiap direstart
-      - ./whatsapp-bot/auth_info_baileys:/app/auth_info_baileys
+      - "${WA_DATA_DIR:-/srv/data/wa-chat-bot}/whatsapp-bot/auth_info_baileys:/app/auth_info_baileys"
     env_file:
       - ./whatsapp-bot/.env
     environment:
@@ -27,8 +27,8 @@ services:
     ports:
       - "127.0.0.1:3333:3000" # Diubah ke port 3333 karena 3000 sudah terpakai
     volumes:
-      # Mount folder prisma dari whatsapp-bot ke dashboard agar datanya 100% sama!
-      - ./whatsapp-bot/prisma:/app/prisma
+      # Mount folder data persisten dari whatsapp-bot ke dashboard agar datanya 100% sama!
+      - "${WA_DATA_DIR:-/srv/data/wa-chat-bot}/whatsapp-bot/prisma:/app/prisma"
     env_file:
       - .env
     environment:

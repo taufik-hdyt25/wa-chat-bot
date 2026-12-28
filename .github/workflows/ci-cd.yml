@@ -56,7 +56,7 @@ jobs:
       - name: Deploy and verify
         run: |
           set -euo pipefail
-          cd /home/th-agent/projects/wa-chat-bot
+          cd /opt/apps/wa-chat-bot
           git fetch origin main; git merge --ff-only origin/main
           docker compose up -d --build --remove-orphans
           docker compose ps
