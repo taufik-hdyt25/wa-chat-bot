@@ -1,42 +1,34 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { RefreshCw } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 export default function SyncContactsButton() {
   const router = useRouter();
   const [syncing, setSyncing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
+  const [feedback, setFeedback] = useState<{ error: boolean; text: string } | null>(null);
   async function syncContacts() {
-    setSyncing(true);
-    setError(null);
+    if (syncing) return;
+    setSyncing(true); setFeedback(null);
     try {
-      const response = await fetch("/api/sync-contacts", { method: "POST" });
+      const response = await fetch('/api/sync-contacts', { method: 'POST', signal: AbortSignal.timeout(20000) });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "Gagal sinkronisasi kontak");
+      if (!response.ok) throw new Error(data.error || 'Gagal meminta sinkronisasi. Periksa koneksi WhatsApp.');
+      setFeedback({ error: false, text: 'Permintaan sinkronisasi dikirim. Kontak diperbarui dari data yang tersedia di WhatsApp.' });
       router.refresh();
-    } catch (syncError: any) {
-      setError(syncError?.message || "Gagal sinkronisasi kontak");
-    } finally {
-      setSyncing(false);
-    }
+    } catch (error) {
+      setFeedback({ error: true, text: error instanceof Error ? error.message : 'Sinkronisasi belum berhasil. Coba lagi saat koneksi stabil.' });
+    } finally { setSyncing(false); }
   }
-
   return (
-    <div className="relative">
-      <button
-        type="button"
-        onClick={syncContacts}
-        disabled={syncing}
-        className="flex items-center gap-2 rounded-sm border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60 sm:px-4 sm:text-sm"
-      >
-        <svg className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h5M20 20v-5h-5M5.5 15a7 7 0 0011.9 1.5L20 13M4 11l2.6-3.5A7 7 0 0118.5 9" />
-        </svg>
-        {syncing ? "Syncing..." : "Sync WhatsApp"}
-      </button>
-      {error && <p className="absolute left-0 top-full z-10 mt-2 w-56 rounded-lg border border-rose-200 bg-white p-2 text-xs text-rose-600 shadow-lg">{error}</p>}
+    <div className="min-w-0 sm:max-w-sm">
+      <Button type="button" variant="outline" onClick={syncContacts} disabled={syncing} aria-label="Sinkron WhatsApp" className="min-h-12 w-full rounded-xl border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-100 sm:w-auto sm:px-4">
+        <RefreshCw className={`h-4 w-4 shrink-0 ${syncing ? 'animate-spin' : ''}`} aria-hidden="true" />
+        {syncing ? 'Sinkronisasi…' : <><span className="sm:hidden">Sinkron WA</span><span className="hidden sm:inline">Sinkron WhatsApp</span></>}
+      </Button>
+      {feedback && <p role={feedback.error ? 'alert' : 'status'} className={`mt-2 break-words text-sm leading-6 ${feedback.error ? 'text-rose-600' : 'text-emerald-700'}`}>{feedback.text}</p>}
     </div>
   );
 }

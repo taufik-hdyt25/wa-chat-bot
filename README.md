@@ -56,6 +56,10 @@ Di Dashboard ini Anda bisa:
 
 ---
 
+## Direktori kontak
+
+`/contacts` khusus buku kontak: query hanya mengambil identitas/foto (tanpa pesan atau hitungan chat), daftar alfabetis dengan grup A–Z/#, pencarian nama/nomor, serta aksi Tambah kontak dan Sinkron WhatsApp. Tidak ada tab chat terbaru, preview pesan, atau statistik chat; percakapan terbaru tetap di home. Mengetuk kontak membuka detail; tambah nomor yang sudah ada membuka record lama tanpa duplikasi. Sinkron menampilkan status permintaan secara jujur, loading/error inline, dan refresh daftar setelah respons. Broadcast tetap dapat diakses dari menu navigasi bersama.
+
 ## Riwayat chat bertahap
 
 Detail kontak mengambil 30 pesan terbaru (plus satu row untuk mendeteksi halaman berikutnya), bukan seluruh relasi pesan. Cursor memakai `(timestamp, id)` agar urutan stabil saat timestamp sama dan tetap scoped ke kontak. `GET /api/contacts/:id/messages?before=...` memerlukan sesi, memvalidasi cursor, dan mengembalikan maksimal 30 pesan dengan `Cache-Control: no-store`.

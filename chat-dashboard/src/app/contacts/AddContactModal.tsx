@@ -1,100 +1,45 @@
 "use client";
 
-import { useState } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { toast } from "sonner";
-import { addContact } from "./actions";
-import { useRouter } from "next/navigation";
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { UserRoundPlus, LoaderCircle } from 'lucide-react';
+import { toast } from 'sonner';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogDescription } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { normalizeChatPhone } from '@/lib/chat-composer';
+import { addContact } from './actions';
 
 export default function AddContactModal() {
-  const [isOpen, setIsOpen] = useState(false);
-  const [isPending, setIsPending] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState(false);
   const router = useRouter();
-
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setIsPending(true);
-    
-    const formData = new FormData(e.currentTarget);
-    
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (pending) return;
+    const data = new FormData(event.currentTarget);
+    try { normalizeChatPhone(data.get('phoneNumber')); }
+    catch (error) { toast.error(error instanceof Error ? error.message : 'Nomor tidak valid.'); return; }
+    setPending(true);
     try {
-      const newContact = await addContact(formData);
-      toast.success("Contact added successfully!");
-      setIsOpen(false);
-      router.push(`/contacts/${newContact.id}`);
-    } catch (err: any) {
-      toast.error(err.message || "Failed to add contact");
-    } finally {
-      setIsPending(false);
-    }
+      const contact = await addContact(data);
+      setOpen(false);
+      router.refresh();
+      router.push(`/contacts/${contact.id}`);
+    } catch { toast.error('Kontak belum berhasil ditambahkan. Periksa nomor dan koneksi.'); }
+    finally { setPending(false); }
   }
-
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogTrigger 
-        render={
-          <Button className="bg-indigo-600 hover:bg-indigo-500 text-slate-900 rounded-sm text-xs sm:text-sm font-medium transition-all shadow-lg shadow-indigo-500/20 flex items-center gap-2" />
-        }
-      >
-        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-        </svg>
-        Add Contact
+    <Dialog open={open} onOpenChange={value => { if (!pending) setOpen(value); }}>
+      <DialogTrigger render={<Button className="min-h-12 w-full self-start rounded-xl bg-emerald-600 px-3 text-sm font-semibold text-white hover:bg-emerald-700 sm:w-auto sm:px-4" />}>
+        <UserRoundPlus className="h-4 w-4 shrink-0" aria-hidden="true" />Tambah kontak
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[425px] bg-slate-50 shadow-sm border border-slate-100 border-slate-200 text-slate-700">
-        <DialogHeader>
-          <DialogTitle className="text-slate-900">Add New Contact</DialogTitle>
-          <DialogDescription className="text-slate-500">
-            Manually add a contact to start messaging. Format number: 0812... or 62812...
-          </DialogDescription>
-        </DialogHeader>
-        
-        <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-4">
-          <div className="flex flex-col gap-2">
-            <label htmlFor="name" className="text-sm font-medium text-slate-600">
-              Name (Optional)
-            </label>
-            <Input 
-              id="name" 
-              name="name" 
-              placeholder="e.g. John Doe" 
-            />
-          </div>
-          
-          <div className="flex flex-col gap-2">
-            <label htmlFor="phoneNumber" className="text-sm font-medium text-slate-600">
-              Phone Number <span className="text-red-600">*</span>
-            </label>
-            <Input 
-              id="phoneNumber" 
-              name="phoneNumber" 
-              placeholder="08123456789" 
-              required
-            />
-            <p className="text-xs text-slate-500">
-              The number will automatically be converted to country code format (e.g. 62).
-            </p>
-          </div>
-
-          <DialogFooter className="mt-6 flex gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setIsOpen(false)}
-              className="text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={isPending}
-              className="bg-blue-600 hover:bg-blue-700 text-white"
-            >
-              {isPending ? "Adding..." : "Add Contact"}
-            </Button>
-          </DialogFooter>
+      <DialogContent className="rounded-2xl bg-white text-slate-900 sm:max-w-md">
+        <DialogHeader><DialogTitle>Tambah kontak</DialogTitle><DialogDescription>Simpan nomor WhatsApp untuk mulai percakapan. Nomor yang sudah tersimpan akan langsung dibuka.</DialogDescription></DialogHeader>
+        <form onSubmit={submit} className="space-y-5 pt-2">
+          <div className="space-y-2"><label htmlFor="add-contact-name" className="block text-sm font-semibold text-slate-700">Nama <span className="font-normal text-slate-400">(opsional)</span></label><Input id="add-contact-name" name="name" maxLength={100} autoComplete="name" placeholder="Nama kontak" disabled={pending} className="h-12 rounded-xl bg-slate-50 text-base" /></div>
+          <div className="space-y-2"><label htmlFor="add-contact-phone" className="block text-sm font-semibold text-slate-700">Nomor WhatsApp</label><Input id="add-contact-phone" name="phoneNumber" type="tel" inputMode="tel" autoComplete="tel" placeholder="08… atau 628…" required maxLength={30} disabled={pending} aria-describedby="add-contact-phone-help" className="h-12 rounded-xl bg-slate-50 text-base" /><p id="add-contact-phone-help" className="text-sm leading-6 text-slate-500">Awalan 08 otomatis diubah menjadi 628. Auto Reply kontak baru tetap OFF.</p></div>
+          <DialogFooter className="mt-2"><Button type="button" variant="ghost" disabled={pending} onClick={() => setOpen(false)} className="min-h-11 rounded-xl">Batal</Button><Button type="submit" disabled={pending} className="min-h-11 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700">{pending && <LoaderCircle className="h-4 w-4 animate-spin" />}{pending ? 'Menyimpan…' : 'Simpan kontak'}</Button></DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
