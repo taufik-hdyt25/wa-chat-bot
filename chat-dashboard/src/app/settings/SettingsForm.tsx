@@ -58,7 +58,7 @@ export default function SettingsForm({
       <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-4">
         <div className="flex items-center justify-between gap-4">
           <div>
-            <Label htmlFor="general-auto-reply" className="text-sm font-bold text-slate-900">Auto-Reply AI Pesan WA Masuk</Label>
+            <Label htmlFor="general-auto-reply" className="text-sm font-bold text-slate-900"><span aria-hidden="true">Auto-Reply AI Pesan WA Masuk</span><span className="sr-only">Auto Reply umum</span></Label>
             <p className="text-xs text-slate-500 mt-1">
               Default OFF. Sakelar utama ini harus ON agar Auto Reply kontak dapat berjalan.
             </p>

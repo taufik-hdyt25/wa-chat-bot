@@ -17,7 +17,7 @@ export default function ContactAutoReply({ contactId, enabled, globalEnabled, al
     : enabled ? 'Auto Reply aktif untuk kontak ini.' : 'Auto Reply kontak ini OFF.';
   return (
     <div className="flex min-h-6 min-w-0 items-center gap-1.5 text-[10px] leading-4 sm:text-[11px]" title={hint}>
-      <label htmlFor={`contact-auto-reply-${contactId}`} className="shrink-0 text-slate-500"><span className="sm:hidden">AI</span><span className="hidden sm:inline">Auto Reply</span></label>
+      <label htmlFor={`contact-auto-reply-${contactId}`} className="shrink-0 text-slate-500"><span aria-hidden="true" className="sm:hidden">AI</span><span aria-hidden="true" className="hidden sm:inline">Auto Reply</span><span className="sr-only">Auto Reply kontak</span></label>
       <Switch id={`contact-auto-reply-${contactId}`} checked={enabled} disabled={pending}
         aria-label="Auto Reply kontak" aria-describedby={`contact-auto-reply-hint-${contactId}`}
         className={active ? 'data-checked:bg-emerald-600' : 'data-checked:bg-slate-400'}
