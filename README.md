@@ -58,6 +58,7 @@ Di Dashboard ini Anda bisa:
 
 ## Home chat & composer
 
+- Header aplikasi memakai satu komponen `src/components/AppHeader.tsx` di home, kontak, detail chat, broadcast, logs, dan pengaturan. Tinggi 72px, warna, padding, avatar, tombol ikon, serta menu navigasi sama; aksi khusus halaman berada di konten, sedangkan pengaturan kontak tetap di header detail. Menu tiga titik menyediakan navigasi, penanda halaman aktif, dan logout dengan dukungan keyboard.
 - `/` menampilkan satu baris per kontak yang memiliki pesan, diurutkan berdasarkan waktu pesan terakhir (bukan waktu sinkronisasi kontak), dengan pencarian, preview, waktu WIB, dan tombol **Chat baru**. Dashboard statistik lama tersedia di `/logs`.
 - **Chat baru** dapat memilih kontak atau membuka nomor baru (08 otomatis menjadi 628). Nomor yang sudah ada membuka kontak yang sama, termasuk alias JID lama, tanpa menambah duplikasi. Server memvalidasi sesi, nomor 7–15 digit dan nama maksimal 100 karakter.
 - Input pesan memakai textarea yang tumbuh hingga 192px, lalu scroll. Enter/Shift+Enter membuat baris baru; Ctrl/⌘+Enter atau tombol kirim mengirim pesan. Pemilih emoji menyisipkan emoji di posisi kursor/seleksi. Pesan maksimal 10.000 karakter; lampiran maksimal 25 MB.

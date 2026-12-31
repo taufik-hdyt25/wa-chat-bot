@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
+import AppHeader from '@/components/AppHeader';
 import { readFileSync } from "node:fs";
 
 export const dynamic = "force-dynamic";
@@ -36,21 +37,7 @@ export default async function Logs() {
 
   return (
     <div className="min-h-screen bg-[#f7f9fc] text-slate-700">
-      <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl">
-        <div className="mx-auto flex min-h-20 max-w-7xl items-center justify-between gap-6 px-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-950 text-sm font-black tracking-tight text-white shadow-lg shadow-slate-900/20">TH</div>
-            <div><p className="text-lg font-extrabold tracking-tight text-slate-950">TH Bot</p><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-400">WhatsApp AI</p></div>
-          </Link>
-          <nav className="flex flex-wrap items-center justify-end gap-3 text-sm font-semibold sm:gap-5">
-            <Link href="/" className="text-slate-500 transition hover:text-slate-950">Chat</Link>
-            <Link href="/logs" className="text-slate-950">Logs</Link>
-            <Link href="/contacts" className="text-slate-500 transition hover:text-slate-950">Conversations</Link>
-            <Link href="/settings" className="text-slate-500 transition hover:text-slate-950">Settings</Link>
-            <a href="/api/auth/logout" className="rounded-xl bg-slate-100 px-3 py-2 text-xs text-slate-600 transition hover:bg-slate-200">Logout</a>
-          </nav>
-        </div>
-      </header>
+      <AppHeader subtitle="Logs" />
 
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12">
         <section className="relative overflow-hidden rounded-[2rem] bg-slate-950 px-6 py-10 text-white shadow-2xl shadow-slate-900/10 sm:px-10">

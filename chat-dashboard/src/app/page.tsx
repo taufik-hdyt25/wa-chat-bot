@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import AppHeader from '@/components/AppHeader';
 import { prisma } from '@/lib/prisma';
 import AutoRefresh from './contacts/[id]/AutoRefresh';
 import RecentChats from './RecentChats';
@@ -39,21 +39,7 @@ export default async function Home() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800">
       <AutoRefresh contactId={0} />
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-3 font-extrabold text-slate-950">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-600 text-sm text-white">TH</span>
-            TH Bot
-          </Link>
-          <nav aria-label="Navigasi utama" className="flex flex-wrap gap-4 text-xs font-semibold sm:text-sm">
-            <Link href="/" aria-current="page" className="text-emerald-700">Chat</Link>
-            <Link href="/contacts">Kontak</Link>
-            <Link href="/logs">Logs</Link>
-            <Link href="/settings">Pengaturan</Link>
-            <a href="/api/auth/logout" className="text-rose-600">Keluar</a>
-          </nav>
-        </div>
-      </header>
+      <AppHeader subtitle="Chat" />
       <main className="mx-auto max-w-4xl px-3 py-6 sm:px-6 sm:py-8">
         <div className="mb-5 flex items-center justify-between gap-3 px-1">
           <div><h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Chat terbaru</h1><p className="mt-1 text-sm text-slate-500">Percakapan terakhir, langsung di sini.</p></div>

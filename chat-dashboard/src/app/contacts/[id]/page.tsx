@@ -1,6 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import Link from "next/link";
-import { ArrowLeft } from 'lucide-react';
+import AppHeader from '@/components/AppHeader';
 import EditSettingsModal from "./EditSettingsModal";
 import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -109,30 +108,13 @@ export default async function ContactDetail({ params }: { params: Promise<{ id: 
     <div className="min-h-screen bg-[#f3f5f2] text-slate-700 font-sans flex flex-col">
       <AutoRefresh contactId={contact.id} />
       {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex h-[72px] max-w-5xl items-center gap-2 px-3 sm:gap-3 sm:px-6">
-          <Link href="/" aria-label="Kembali ke chat" title="Kembali ke chat" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-emerald-700 focus-visible:outline-2 focus-visible:outline-emerald-500">
-            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-          </Link>
-          {contact.profilePictureUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={contact.profilePictureUrl} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />
-          ) : (
-            <div aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-800">
-              {(contact.name || contact.phoneNumber).charAt(0).toUpperCase()}
-            </div>
-          )}
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-sm font-bold leading-6 text-slate-900 sm:text-base">{contact.name || contact.phoneNumber}</h1>
-            <p className="flex min-w-0 items-center gap-1.5 text-[11px] text-slate-500 sm:text-xs">
-              <span className="truncate">{contact.phoneNumber}</span>
-              <span aria-hidden="true">·</span>
-              <span className={`shrink-0 ${contact.aiMode === 'manual' ? 'text-slate-400' : 'text-emerald-700'}`}>{contact.aiMode === 'manual' ? 'AI nonaktif' : 'Balasan AI'}</span>
-            </p>
-          </div>
-          <EditSettingsModal contact={contact} />
-        </div>
-      </header>
+      <AppHeader title={contact.name || contact.phoneNumber} heading backHref="/"
+        avatar={contact.profilePictureUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={contact.profilePictureUrl} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />
+        ) : <div aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-800">{(contact.name || contact.phoneNumber).charAt(0).toUpperCase()}</div>}
+        subtitle={<span className="flex min-w-0 items-center gap-1.5"><span className="truncate">{contact.phoneNumber}</span><span aria-hidden="true">·</span><span className={`shrink-0 ${contact.aiMode === 'manual' ? 'text-slate-400' : 'text-emerald-700'}`}>{contact.aiMode === 'manual' ? 'AI nonaktif' : 'Balasan AI'}</span></span>}
+        actions={<EditSettingsModal contact={contact} />} />
 
       {/* Chat Interface */}
       <main className="flex-1 max-w-5xl mx-auto w-full px-4 sm:px-6 py-6 sm:py-8 flex flex-col">
