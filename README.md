@@ -56,6 +56,12 @@ Di Dashboard ini Anda bisa:
 
 ---
 
+## Riwayat chat bertahap
+
+Detail kontak mengambil 30 pesan terbaru (plus satu row untuk mendeteksi halaman berikutnya), bukan seluruh relasi pesan. Cursor memakai `(timestamp, id)` agar urutan stabil saat timestamp sama dan tetap scoped ke kontak. `GET /api/contacts/:id/messages?before=...` memerlukan sesi, memvalidasi cursor, dan mengembalikan maksimal 30 pesan dengan `Cache-Control: no-store`.
+
+Area chat adalah scroll container tersendiri setinggi viewport dinamis; flex reverse menempatkan pesan terbaru di bawah sejak layout awal tanpa animasi `scrollIntoView`. Riwayat lama hanya di-fetch setelah scroll/gestur ke atas atau tombol Muat pesan sebelumnya. Prepend mempertahankan anchor pesan yang sedang dibaca. Event realtime memperbarui halaman terbaru tanpa membuang halaman lama; jika sedang membaca atas, posisi tetap dipertahankan dan ada tombol Ke pesan terbaru. Request dibatalkan ketika pindah kontak; gagal fetch punya tombol coba lagi. Status unread dicari terpisah dari halaman terbaru agar pagination tidak mengubah sinkronisasi baca WhatsApp.
+
 ## Pengaturan mobile-first
 
 `/settings` memakai kartu terpisah untuk koneksi, Auto Reply, gaya bahasa, jeda/typing, dan karakter/instruksi. Deskripsi minimal text-sm, input/select 48px, layout satu kolom di HP dan dua kolom saat cukup ruang. Label terhubung ke kontrol, preset ritme punya `aria-pressed`, dan tombol simpan sticky menghormati safe-area perangkat serta menampilkan status perubahan. Semua field lama dan nilai enum backend dipertahankan. Koneksi tetap realtime tanpa polling; putus koneksi membutuhkan konfirmasi supaya tidak tersentuh tanpa sengaja.
