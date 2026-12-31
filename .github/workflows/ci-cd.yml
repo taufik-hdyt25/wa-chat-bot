@@ -50,16 +50,33 @@ jobs:
   deploy:
     needs: validate
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    runs-on: [self-hosted, linux, thvps]
-    timeout-minutes: 35
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
     steps:
-      - name: Deploy and verify
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+          ping: ${{ secrets.VPS_HOST }}
+          version: 1.104.4
+      - name: Deploy exact revision through restricted SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          DEPLOY_SHA: ${{ github.sha }}
+          DEPLOY_PROJECT: wa-chat-bot
         run: |
           set -euo pipefail
-          cd /opt/apps/wa-chat-bot
-          git fetch origin main; git merge --ff-only origin/main
-          docker compose up -d --build --remove-orphans
-          docker compose ps
-          curl -fsS --retry-all-errors --retry 20 --retry-delay 3 -o /dev/null http://127.0.0.1:3001/status
-          curl -fsS --retry-all-errors --retry 20 --retry-delay 3 -o /dev/null http://127.0.0.1:3333/
-          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+          : "${VPS_HOST:?}" "${VPS_SSH_KEY:?}" "${VPS_KNOWN_HOSTS:?}"
+          umask 077
+          ssh_dir="$(mktemp -d)"
+          trap 'rm -rf "$ssh_dir"' EXIT
+          printf '%s\n' "$VPS_SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          ssh -T -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$ssh_dir/known_hosts" \
+            -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 \
+            -l ubuntu -- "$VPS_HOST" "deploy $DEPLOY_PROJECT $DEPLOY_SHA"
