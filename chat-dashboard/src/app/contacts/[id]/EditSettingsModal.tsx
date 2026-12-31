@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Settings2 } from 'lucide-react';
 import { updateContactSettings, deleteContact } from "./actions";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -9,6 +10,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
   DialogTrigger,
   DialogFooter,
 } from "@/components/ui/dialog";
@@ -52,17 +54,21 @@ export default function EditSettingsModal({
       <DialogTrigger
         render={
           <Button
-            variant="outline"
-            className="border-slate-200 bg-slate-100 text-slate-900 hover:bg-slate-200 hover:text-slate-900 h-8"
+            variant="ghost"
+            size="icon"
+            aria-label="Pengaturan kontak"
+            title="Pengaturan kontak"
+            className="h-11 w-11 shrink-0 rounded-full text-slate-500 hover:bg-slate-100 hover:text-emerald-700 focus-visible:ring-emerald-500"
           />
         }
       >
-        Edit Settings
+        <Settings2 className="h-5 w-5" aria-hidden="true" />
       </DialogTrigger>
       
-      <DialogContent className="sm:max-w-[425px] bg-slate-50 shadow-sm border border-slate-100 border-slate-200 text-slate-900 rounded-sm">
+      <DialogContent className="max-h-[85dvh] overflow-y-auto rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-xl sm:max-w-[425px]">
         <DialogHeader>
-          <DialogTitle>Edit Contact Settings</DialogTitle>
+          <DialogTitle>Pengaturan kontak</DialogTitle>
+          <DialogDescription>Atur balasan AI dan informasi untuk kontak ini.</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-6 pt-4">

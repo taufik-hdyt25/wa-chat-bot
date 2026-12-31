@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
+import { ArrowLeft } from 'lucide-react';
 import EditSettingsModal from "./EditSettingsModal";
 import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -105,48 +106,31 @@ export default async function ContactDetail({ params }: { params: Promise<{ id: 
   // Actions moved outside to prevent 409 action signature mismatch errors
 
   return (
-    <div className="min-h-screen bg-[#f4f7fb] text-slate-700 font-sans flex flex-col">
+    <div className="min-h-screen bg-[#f3f5f2] text-slate-700 font-sans flex flex-col">
       <AutoRefresh contactId={contact.id} />
       {/* Header */}
-      <header className="border-b border-slate-200 bg-white shadow-sm border border-slate-100/50 backdrop-blur-md sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 sm:py-0 min-h-20 flex flex-col sm:flex-row items-center justify-between gap-4 sm:gap-0">
-          <div className="flex items-center gap-4 w-full sm:w-auto justify-start">
-            <Link href="/" className="w-10 h-10 rounded-sm bg-slate-100 flex flex-shrink-0 items-center justify-center hover:bg-slate-200 transition">
-              <svg className="w-5 h-5 text-slate-900" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-              </svg>
-            </Link>
-            <div className="flex items-center gap-3 min-w-0">
-              {contact.profilePictureUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img 
-                  src={contact.profilePictureUrl} 
-                  alt={contact.name || contact.phoneNumber}
-                  className="w-10 h-10 rounded-sm flex flex-shrink-0 object-cover shadow-lg"
-                />
-              ) : (
-                <div className="w-10 h-10 rounded-sm bg-gradient-to-br from-blue-500 to-indigo-500 flex flex-shrink-0 items-center justify-center font-bold text-slate-900 shadow-lg">
-                  {(contact.name || contact.phoneNumber).charAt(0).toUpperCase()}
-                </div>
-              )}
-              <div className="min-w-0">
-                <h1 className="text-lg font-bold text-slate-900 leading-tight truncate">
-                  {contact.name || contact.phoneNumber}
-                </h1>
-                <p className="text-xs text-slate-500 truncate">{contact.phoneNumber}</p>
-              </div>
+      <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex h-[72px] max-w-5xl items-center gap-2 px-3 sm:gap-3 sm:px-6">
+          <Link href="/" aria-label="Kembali ke chat" title="Kembali ke chat" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-emerald-700 focus-visible:outline-2 focus-visible:outline-emerald-500">
+            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+          </Link>
+          {contact.profilePictureUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={contact.profilePictureUrl} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />
+          ) : (
+            <div aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-800">
+              {(contact.name || contact.phoneNumber).charAt(0).toUpperCase()}
             </div>
+          )}
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-sm font-bold leading-6 text-slate-900 sm:text-base">{contact.name || contact.phoneNumber}</h1>
+            <p className="flex min-w-0 items-center gap-1.5 text-[11px] text-slate-500 sm:text-xs">
+              <span className="truncate">{contact.phoneNumber}</span>
+              <span aria-hidden="true">·</span>
+              <span className={`shrink-0 ${contact.aiMode === 'manual' ? 'text-slate-400' : 'text-emerald-700'}`}>{contact.aiMode === 'manual' ? 'AI nonaktif' : 'Balasan AI'}</span>
+            </p>
           </div>
-          <div className="flex flex-wrap justify-center sm:justify-end items-center gap-3 w-full sm:w-auto">
-            <span className={`px-3 py-1 rounded-sm text-xs font-semibold ${
-              contact.aiMode === 'auto_reply' ? 'bg-green-100 text-green-700 border border-green-200' : 
-              contact.aiMode === 'manual' ? 'bg-red-100 text-red-700 border border-red-200' :
-              'bg-yellow-100 text-yellow-700 border border-yellow-200'
-            }`}>
-              {contact.aiMode.replace('_', ' ').toUpperCase()}
-            </span>
-            <EditSettingsModal contact={contact} />
-          </div>
+          <EditSettingsModal contact={contact} />
         </div>
       </header>
 
@@ -193,10 +177,10 @@ export default async function ContactDetail({ params }: { params: Promise<{ id: 
               const isMe = msg.direction === "outgoing";
               return (
                 <div key={msg.id} className={`flex flex-col group ${isMe ? 'items-end' : 'items-start'}`}>
-                  <div className={`max-w-[85%] sm:max-w-[80%] rounded-sm px-4 sm:px-5 py-3 shadow-sm relative ${
+                  <div className={`max-w-[85%] sm:max-w-[80%] rounded-2xl px-4 sm:px-5 py-3 shadow-sm relative ${
                     isMe 
-                      ? 'bg-blue-600 text-white rounded-br-sm' 
-                      : 'bg-white shadow-sm border border-slate-100 text-slate-700 border border-slate-200 rounded-bl-sm'
+                      ? 'bg-emerald-100 text-slate-900 rounded-br-md'
+                      : 'bg-white text-slate-700 border border-slate-200/70 rounded-bl-md'
                   }`}>
                     <p className="text-[14px] sm:text-[15px] leading-relaxed whitespace-pre-wrap break-words">{msg.message}</p>
                     
