@@ -1,37 +1,29 @@
 "use server";
 
-import { prisma } from "@/lib/prisma";
-import { revalidatePath } from "next/cache";
+import { cookies } from 'next/headers';
+import { prisma } from '@/lib/prisma';
+import { revalidatePath } from 'next/cache';
+import { AUTH_COOKIE_NAME, isValidSession } from '@/lib/auth';
+import { normalizeChatPhone } from '@/lib/chat-composer';
 
 export async function addContact(formData: FormData) {
-  let phoneNumber = formData.get("phoneNumber") as string;
-  const name = formData.get("name") as string;
+  if (!isValidSession((await cookies()).get(AUTH_COOKIE_NAME)?.value)) throw new Error('Unauthorized');
+  const phoneNumber = normalizeChatPhone(formData.get('phoneNumber'));
+  const rawName = formData.get('name');
+  if (rawName !== null && (typeof rawName !== 'string' || rawName.length > 100)) throw new Error('Nama maksimal 100 karakter.');
+  const name = typeof rawName === 'string' ? rawName.trim() : '';
 
-  // Clean the phone number (remove spaces, +, and replace leading 0 with 62)
-  phoneNumber = phoneNumber.replace(/[\s+]/g, "");
-  if (phoneNumber.startsWith("0")) {
-    phoneNumber = "62" + phoneNumber.substring(1);
-  }
-
-  if (!phoneNumber) {
-    throw new Error("Phone number is required");
-  }
-
-  const existing = await prisma.contact.findUnique({
-    where: { phoneNumber }
+  // Existing full-JID contacts remain usable without creating another duplicate.
+  const existing = await prisma.contact.findFirst({
+    where: { phoneNumber: { in: [phoneNumber, `${phoneNumber}@s.whatsapp.net`] } },
+    orderBy: { id: 'asc' }, select: { id: true },
   });
-
-  if (existing) {
-    throw new Error("Contact with this phone number already exists");
-  }
-
-  const newContact = await prisma.contact.create({
-    data: {
-      phoneNumber,
-      name: name ? name.trim() : null,
-    }
+  if (existing) return existing;
+  const contact = await prisma.contact.upsert({
+    where: { phoneNumber }, update: {},
+    create: { phoneNumber, name: name || null }, select: { id: true },
   });
-
-  revalidatePath("/contacts");
-  return newContact;
+  revalidatePath('/');
+  revalidatePath('/contacts');
+  return contact;
 }

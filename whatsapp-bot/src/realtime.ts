@@ -14,7 +14,7 @@ export function verifyTicket(ticket: string, secret: string, now = Date.now()): 
   try {
     const data = JSON.parse(Buffer.from(payload, 'base64url').toString());
     const seconds = Math.floor(now / 1000);
-    return Number.isSafeInteger(data.contactId) && data.contactId > 0
+    return ((Number.isSafeInteger(data.contactId) && data.contactId > 0) || (data.contactId === 0 && data.scope === 'inbox'))
       && Number.isSafeInteger(data.exp) && data.exp > seconds && data.exp <= seconds + 60
       ? data.contactId : null;
   } catch { return null; }
@@ -33,7 +33,7 @@ export function attachRealtime(server: Server, secret: string) {
     const protocols = (req.headers['sec-websocket-protocol'] || '').split(',').map(s => s.trim());
     const ticket = protocols.find(s => s.startsWith('ticket.'))?.slice(7) || '';
     const contactId = verifyTicket(ticket, secret);
-    if (!contactId || !protocols.includes('wa-contact-v1')) return reject('401 Unauthorized');
+    if (contactId === null || !protocols.includes('wa-contact-v1')) return reject('401 Unauthorized');
     if (wss.clients.size >= 200) return reject('503 Service Unavailable');
     wss.handleUpgrade(req, socket, head, ws => {
       const client = ws as Client;
@@ -63,7 +63,7 @@ export function attachRealtime(server: Server, secret: string) {
       const payload = JSON.stringify(event);
       for (const ws of wss.clients) {
         const client = ws as Client;
-        if (client.readyState === WebSocket.OPEN && (event.type === 'reset' || client.contactId === event.contactId)) {
+        if (client.readyState === WebSocket.OPEN && (event.type === 'reset' || client.contactId === 0 || client.contactId === event.contactId)) {
           if (client.bufferedAmount > 65536) client.terminate();
           else client.send(payload);
         }

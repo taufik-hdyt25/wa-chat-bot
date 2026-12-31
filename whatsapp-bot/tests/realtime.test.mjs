@@ -7,13 +7,14 @@ import { WebSocket } from 'ws';
 import { attachRealtime, verifyTicket } from '../src/realtime.ts';
 
 const secret = 'test-only-signing-key';
-function ticket(contactId = 66, exp = Math.floor(Date.now() / 1000) + 60, key = secret) {
-  const body = Buffer.from(JSON.stringify({ contactId, exp })).toString('base64url');
+function ticket(contactId = 66, exp = Math.floor(Date.now() / 1000) + 60, key = secret, scope) {
+  const body = Buffer.from(JSON.stringify({ contactId, exp, ...(scope ? { scope } : {}) })).toString('base64url');
   return `${body}.${createHmac('sha256', key).update(body).digest('base64url')}`;
 }
 
 test('tickets require valid signature, scope and short expiry', () => {
   assert.equal(verifyTicket(ticket(), secret), 66);
+  assert.equal(verifyTicket(ticket(0, undefined, secret, 'inbox'), secret), 0);
   for (const value of [ticket(-1), ticket('66'), ticket(0), ticket(66, 1), ticket(66, Math.floor(Date.now()/1000)+120), ticket(66, undefined, 'wrong'), '', 'x.y', `x.${'é'.repeat(43)}`, `${ticket()}.extra`]) {
     assert.equal(verifyTicket(value, secret), null);
   }
@@ -30,7 +31,7 @@ async function fixture(t) {
 }
 
 async function connect(host, contactId) {
-  const ws = new WebSocket(`ws://${host}/ws/contacts`, ['wa-contact-v1', `ticket.${ticket(contactId)}`], { origin: `http://${host}` });
+  const ws = new WebSocket(`ws://${host}/ws/contacts`, ['wa-contact-v1', `ticket.${ticket(contactId, undefined, secret, contactId === 0 ? 'inbox' : undefined)}`], { origin: `http://${host}` });
   const [ready] = await once(ws, 'message');
   assert.equal(JSON.parse(ready.toString()).type, 'ready');
   return ws;
@@ -40,11 +41,14 @@ test('push is contact-scoped; reset reaches all connected contacts', async t => 
   const { realtime, host } = await fixture(t);
   const a = await connect(host, 66);
   const b = await connect(host, 67);
+  const inbox = await connect(host, 0);
   const otherMessages = [];
   b.on('message', data => otherMessages.push(JSON.parse(data.toString())));
   const incoming = once(a, 'message');
+  const inboxEvent = once(inbox, 'message');
   realtime.publish({ type: 'message', contactId: 66, id: 123, direction: 'incoming' });
   assert.deepEqual(JSON.parse((await incoming)[0].toString()), { type: 'message', contactId: 66, id: 123, direction: 'incoming' });
+  assert.equal(JSON.parse((await inboxEvent)[0].toString()).contactId, 66);
   await new Promise(resolve => setTimeout(resolve, 30));
   assert.equal(otherMessages.length, 0);
   const resetA = once(a, 'message');

@@ -56,6 +56,14 @@ Di Dashboard ini Anda bisa:
 
 ---
 
+## Home chat & composer
+
+- `/` menampilkan satu baris per kontak yang memiliki pesan, diurutkan berdasarkan waktu pesan terakhir (bukan waktu sinkronisasi kontak), dengan pencarian, preview, waktu WIB, dan tombol **Chat baru**. Dashboard statistik lama tersedia di `/logs`.
+- **Chat baru** dapat memilih kontak atau membuka nomor baru (08 otomatis menjadi 628). Nomor yang sudah ada membuka kontak yang sama, termasuk alias JID lama, tanpa menambah duplikasi. Server memvalidasi sesi, nomor 7–15 digit dan nama maksimal 100 karakter.
+- Input pesan memakai textarea yang tumbuh hingga 192px, lalu scroll. Enter/Shift+Enter membuat baris baru; Ctrl/⌘+Enter atau tombol kirim mengirim pesan. Pemilih emoji menyisipkan emoji di posisi kursor/seleksi. Pesan maksimal 10.000 karakter; lampiran maksimal 25 MB.
+- Home berlangganan tiket WS scope `inbox` yang ditandatangani server; tiket kontak tetap terisolasi per kontak. Event hanya berisi metadata, dan home mengambil ulang daftar setelah event (tanpa polling).
+- Tes composer: `cd chat-dashboard && npm test`.
+
 ## Normalisasi alamat kontak
 
 Pengiriman memakai normalizer yang sama untuk nomor bare dan JID personal lengkap, termasuk device suffix. JID `@s.whatsapp.net` tidak boleh diklasifikasikan sebagai grup berdasarkan panjang string atau diberi suffix kedua. JID grup/LID eksplisit dipertahankan; alamat rusak/ambigu ditolak sebelum dikirim. Sinkronisasi menyimpan JID personal sebagai nomor canonical untuk mencegah duplikasi baru. Record lama yang masih menyimpan JID lengkap tetap bisa dipakai tanpa mengubah ID/riwayat kontak.

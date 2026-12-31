@@ -1,128 +1,86 @@
 "use client";
 
-import { useState, useRef } from "react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { useState, useRef, useEffect, useCallback } from 'react';
+import { toast } from 'sonner';
+import { Paperclip, Smile, Send, LoaderCircle, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { insertEmoji } from '@/lib/chat-composer';
+import EmojiPicker from './EmojiPicker';
 
 export default function ChatInput({ contactId, sendMessageAction }: {
   contactId: number;
   sendMessageAction: (payload: {
-    message: string;
-    contactId: number;
-    mediaData?: string;
-    mediaMimeType?: string;
-    mediaFileName?: string;
+    message: string; contactId: number; mediaData?: string; mediaMimeType?: string; mediaFileName?: string;
   }) => Promise<{ error?: string; success?: boolean }>;
 }) {
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [showEmoji, setShowEmoji] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  const closeEmoji = useCallback(() => setShowEmoji(false), []);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
+    const input = textarea.current;
+    if (!input) return;
+    input.style.height = 'auto';
+    input.style.height = `${Math.min(input.scrollHeight, 192)}px`;
+  }, [message]);
+
+  function addEmoji(emoji: string) {
+    const input = textarea.current;
+    const result = insertEmoji(message, emoji, input?.selectionStart ?? message.length, input?.selectionEnd ?? message.length);
+    setMessage(result.text);
+    requestAnimationFrame(() => { input?.focus(); input?.setSelectionRange(result.caret, result.caret); });
+  }
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     if ((!message.trim() && !selectedFile) || isSending) return;
-
     setIsSending(true);
-    
+    setShowEmoji(false);
     try {
       let mediaData, mediaMimeType, mediaFileName;
-
       if (selectedFile) {
-        const buffer = await selectedFile.arrayBuffer();
+        if (selectedFile.size > 25 * 1024 * 1024) { toast.error('Ukuran file maksimal 25 MB.'); return; }
+        const bytes = new Uint8Array(await selectedFile.arrayBuffer());
         let binary = '';
-        const bytes = new Uint8Array(buffer);
-        const len = bytes.byteLength;
-        for (let i = 0; i < len; i++) {
-          binary += String.fromCharCode(bytes[i]);
-        }
+        for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
         mediaData = window.btoa(binary);
-        mediaMimeType = selectedFile.type;
+        mediaMimeType = selectedFile.type || 'application/octet-stream';
         mediaFileName = selectedFile.name;
       }
-
-      const result = await sendMessageAction({
-        message,
-        contactId,
-        mediaData,
-        mediaMimeType,
-        mediaFileName
-      });
-      if (result.error) {
-        toast.error(result.error);
-        return;
-      }
-      setMessage("");
+      const result = await sendMessageAction({ message, contactId, mediaData, mediaMimeType, mediaFileName });
+      if (result.error) { toast.error(result.error); return; }
+      setMessage('');
       setSelectedFile(null);
-      toast.success("Message sent successfully!");
-    } catch {
-      toast.error("Failed to send message.");
-    } finally {
-      setIsSending(false);
-    }
-  };
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      toast.success('Message sent successfully!');
+    } catch { toast.error('Failed to send message.'); }
+    finally { setIsSending(false); }
+  }
 
   return (
-    <div className="bg-slate-50 shadow-sm border border-slate-100 border-t border-slate-200 p-4 sticky bottom-0 w-full z-10">
-      <form onSubmit={handleSubmit} className="max-w-5xl mx-auto flex flex-col gap-2 relative">
-        {selectedFile && (
-          <div className="flex items-center gap-2 bg-slate-100 w-fit px-3 py-1.5 rounded-sm border border-slate-200">
-            <svg className="w-4 h-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
-            </svg>
-            <span className="text-xs text-slate-600 truncate max-w-[150px]">{selectedFile.name}</span>
-            <button type="button" onClick={() => setSelectedFile(null)} className="text-slate-500 hover:text-red-600 ml-1">
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
-        )}
-        <div className="flex gap-3 relative items-center">
-          <Button 
-            type="button" 
-            variant="ghost"
-            size="icon"
-            onClick={() => fileInputRef.current?.click()}
-            className="text-slate-500 hover:text-blue-600 hover:bg-slate-100 transition-colors flex-shrink-0"
-          >
-            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
-            </svg>
-          </Button>
-          <input 
-            type="file" 
-            ref={fileInputRef} 
-            onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-            className="hidden"
-          />
-          <Input 
-            type="text" 
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            placeholder="Tulis pesan..."
-            className="flex-1 bg-white border-slate-200 text-slate-900 rounded-sm px-5 h-12 focus-visible:ring-blue-500 transition-colors"
-            disabled={isSending}
-          />
-          <Button 
-            type="submit"
-            size="icon"
-            disabled={(!message.trim() && !selectedFile) || isSending}
-            className="bg-blue-600 hover:bg-blue-500 text-white rounded-sm w-12 h-12 flex-shrink-0 transition-colors shadow-lg shadow-blue-500/20"
-          >
-            {isSending ? (
-              <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
-                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-              </svg>
-            ) : (
-              <svg className="w-5 h-5 translate-x-[-2px] translate-y-[1px]" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
-              </svg>
-            )}
-          </Button>
+    <div className="sticky bottom-0 z-10 w-full border-t border-slate-200 bg-slate-50 p-3 shadow-sm sm:p-4">
+      <form onSubmit={handleSubmit} className="relative mx-auto flex max-w-5xl flex-col gap-2">
+        {showEmoji && <EmojiPicker onSelect={addEmoji} onClose={closeEmoji} />}
+        {selectedFile && <div className="flex max-w-full items-center gap-2 self-start rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"><Paperclip className="h-3 w-3 shrink-0" /><span className="max-w-52 truncate">{selectedFile.name}</span><button type="button" disabled={isSending} aria-label="Hapus lampiran" onClick={() => { setSelectedFile(null); if (fileInputRef.current) fileInputRef.current.value = ''; }}><X className="h-4 w-4" /></button></div>}
+        <div className="flex items-end gap-1.5 sm:gap-3">
+          <Button type="button" variant="ghost" size="icon" aria-label="Pilih emoji" aria-expanded={showEmoji} aria-controls="emoji-picker" data-emoji-toggle disabled={isSending} onClick={() => setShowEmoji(!showEmoji)} className="mb-1 shrink-0 text-slate-500"><Smile className="h-5 w-5" /></Button>
+          <Button type="button" variant="ghost" size="icon" aria-label="Tambah lampiran" disabled={isSending} onClick={() => fileInputRef.current?.click()} className="mb-1 shrink-0 text-slate-500"><Paperclip className="h-5 w-5" /></Button>
+          <input type="file" ref={fileInputRef} aria-label="Lampiran pesan" onChange={event => setSelectedFile(event.target.files?.[0] || null)} className="hidden" />
+          <textarea ref={textarea} rows={1} value={message} maxLength={10000} onChange={event => setMessage(event.target.value)}
+            onKeyDown={event => {
+              if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) {
+                event.preventDefault(); event.currentTarget.form?.requestSubmit();
+              }
+            }}
+            aria-label="Pesan" aria-describedby="composer-help" placeholder="Tulis pesan..." disabled={isSending}
+            className="max-h-48 min-h-12 min-w-0 flex-1 resize-none rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-900 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 disabled:opacity-60" />
+          <Button type="submit" size="icon" aria-label="Kirim pesan" disabled={(!message.trim() && !selectedFile) || isSending} className="h-12 w-12 shrink-0 rounded-2xl bg-emerald-600 text-white hover:bg-emerald-700">{isSending ? <LoaderCircle className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}</Button>
         </div>
+        <p id="composer-help" className="pl-1 text-[10px] text-slate-400 sm:pl-24">Enter untuk baris baru · Ctrl/⌘ + Enter untuk kirim</p>
       </form>
     </div>
   );
