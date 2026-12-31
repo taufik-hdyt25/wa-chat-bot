@@ -4,41 +4,80 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-export default function AutoRefresh({ contactId, latestMessageId }: { contactId: number, latestMessageId: number | null }) {
+export default function AutoRefresh({ contactId }: { contactId: number }) {
   const router = useRouter();
 
   useEffect(() => {
-    const interval = setInterval(async () => {
-      try {
-        const res = await fetch(`/api/contacts/${contactId}/latest-message`);
-        if (res.ok) {
-          const data = await res.json();
-          if (data.latestId && latestMessageId && data.latestId > latestMessageId) {
-            // New message arrived!
-            if (data.direction === "incoming") {
-              toast.info(`Pesan baru diterima!`);
-              // Optional: HTML5 Notification
-              if ("Notification" in window && Notification.permission === "granted") {
-                new Notification("Pesan WhatsApp Baru", {
-                  body: data.message,
-                });
-              }
-            }
-            router.refresh();
-          }
-        }
-      } catch {
-        // silently ignore fetch errors
-      }
-    }, 3000); // Poll every 3 seconds
+    let stopped = false;
+    let socket: WebSocket | undefined;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    let attempts = 0;
+    const controller = new AbortController();
 
-    return () => clearInterval(interval);
-  }, [contactId, latestMessageId, router]);
+    const refresh = () => {
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => router.refresh(), 150);
+    };
+    const reconnect = () => {
+      if (stopped) return;
+      const delay = Math.min(30000, 1000 * 2 ** Math.min(attempts++, 5));
+      retry = setTimeout(connect, delay + Math.random() * 500);
+    };
+    const connect = async () => {
+      try {
+        const res = await fetch('/api/realtime-ticket', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contactId }), signal: controller.signal,
+        });
+        if (res.status === 401 || res.redirected) {
+          router.replace('/login');
+          return;
+        }
+        if (res.status === 404) return;
+        if (!res.ok) throw new Error('Realtime unavailable');
+        const { ticket } = await res.json();
+        if (stopped) return;
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        socket = new WebSocket(`${protocol}//${window.location.host}/ws/contacts`, ['wa-contact-v1', `ticket.${ticket}`]);
+        socket.onmessage = ({ data }) => {
+          if (stopped) return;
+          try {
+            const event = JSON.parse(data);
+            if (event.type === 'ready') {
+              attempts = 0;
+              // Reconcile messages received while disconnected or during the initial handshake.
+              refresh();
+            } else if (event.type === 'reset' || (event.type === 'message' && event.contactId === contactId)) {
+              if (event.type === 'message' && event.direction === 'incoming') {
+                toast.info('Pesan baru diterima!');
+                if ('Notification' in window && Notification.permission === 'granted') {
+                  new Notification('Pesan WhatsApp Baru');
+                }
+              }
+              refresh();
+            }
+          } catch { /* Ignore malformed events. */ }
+        };
+        socket.onclose = reconnect;
+        socket.onerror = () => socket?.close();
+      } catch {
+        reconnect();
+      }
+    };
+    void connect();
+    return () => {
+      stopped = true;
+      controller.abort();
+      clearTimeout(retry);
+      clearTimeout(refreshTimer);
+      socket?.close();
+    };
+  }, [contactId, router]);
 
   useEffect(() => {
-    // Request notification permission on mount
-    if ("Notification" in window && Notification.permission === "default") {
-      Notification.requestPermission();
+    if ('Notification' in window && Notification.permission === 'default') {
+      void Notification.requestPermission();
     }
   }, []);
 

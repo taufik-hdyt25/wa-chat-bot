@@ -18,6 +18,8 @@ services:
       # Paksa Prisma membaca DB dari file mount
       - DATABASE_URL=file:///app/prisma/dev.db
       - NODE_ENV=production
+      # Same signing key as the authenticated dashboard; never sent to the browser.
+      - REALTIME_SECRET=${DASHBOARD_PASS}
 
   wa-dashboard:
     build: 

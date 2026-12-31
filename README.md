@@ -56,6 +56,16 @@ Di Dashboard ini Anda bisa:
 
 ---
 
+## Realtime contact detail (WebSocket)
+
+- Halaman contact detail tidak lagi polling `latest-message`. Setelah pesan masuk, auto-reply, atau broadcast tersimpan, bot push event metadata per kontak melalui `/ws/contacts`.
+- Dashboard mengeluarkan tiket HMAC 60 detik melalui `POST /api/realtime-ticket` hanya untuk sesi login dan kontak valid. Tiket dikirim melalui subprotocol WebSocket, bukan URL/log akses; isi pesan tidak dikirim lewat event.
+- Set `DASHBOARD_USER` dan `DASHBOARD_PASS` yang kuat di `.env` root. Compose memakai password dashboard sebagai signing key di kedua service (`REALTIME_SECRET` pada bot). Perubahan password membutuhkan recreate kedua container. Tiket tidak bekerja jika secret kosong.
+- Browser reconnect dengan exponential backoff dan refresh sekali saat tersambung kembali untuk mengambil pesan yang terlewat. Tidak ada fallback polling. Server memakai ping/pong, batas koneksi/payload, validasi Origin, dan menutup koneksi setelah 30 menit agar autentikasi diperbarui.
+- Reverse proxy wajib meneruskan upgrade `/ws/contacts` ke bot port 3001, sementara HTTP dashboard tetap ke 3333. Konfigurasi production tersedia di `deploy/nginx/bot.thstudio.web.id.conf`. Setelah menyalin ke konfigurasi situs Nginx yang aktif, jalankan `nginx -t && systemctl reload nginx`.
+- Akses web melalui domain reverse proxy; akses langsung port 3333 tidak menyediakan endpoint upgrade WebSocket.
+- Test backend: `cd whatsapp-bot && npm test` (termasuk autentikasi WS, isolasi kontak, reset, dan socket read-only).
+
 ## 🛠️ Perintah-Perintah Penting (Cheat Sheet)
 
 Jika sewaktu-waktu Anda perlu mengatur ulang, perbaiki, atau cek status bot, gunakan perintah di bawah ini (jalankan di folder `wa-chat-bot`):

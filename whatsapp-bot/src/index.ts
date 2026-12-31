@@ -14,6 +14,7 @@ import express from "express";
 import cors from "cors";
 import fs from "node:fs";
 import { withSendTimeout } from "./send-timeout.js";
+import { attachRealtime } from "./realtime.js";
 
 dotenv.config();
 
@@ -37,6 +38,7 @@ async function clearConversationHistory(trigger: "connect" | "disconnect") {
     prisma.memory.deleteMany(),
     prisma.conversation.deleteMany(),
   ]).then(() => {
+    realtime.publish({ type: 'reset' });
     console.log(`[History] Riwayat conversation dihapus saat WhatsApp ${trigger}.`);
   }).catch((error) => {
     console.error(`[History] Gagal menghapus riwayat saat WhatsApp ${trigger}:`, error);
@@ -286,6 +288,7 @@ async function createWhatsAppConnection() {
               },
             });
 
+            realtime.publish({ type: 'message', contactId: contact.id, id: savedMessage.id, direction: savedMessage.direction });
             console.log(`Pesan disimpan ke DB dengan ID: ${savedMessage.id}`);
 
             // 3. Jika pesan masuk dan diizinkan, TH Bot membalas otomatis
@@ -365,13 +368,14 @@ async function createWhatsAppConnection() {
                     }
                     
                     // Simpan pesan TH Bot ke database agar muncul di history
-                    await prisma.message.create({
+                    const replyMessage = await prisma.message.create({
                       data: {
                         contactId: contact.id,
                         direction: "outgoing",
                         message: draft,
                       },
                     });
+                    realtime.publish({ type: 'message', contactId: contact.id, id: replyMessage.id, direction: 'outgoing' });
                   }
                 } else {
                   if (shouldSimulateTyping) {
@@ -512,13 +516,14 @@ app.post('/broadcast', async (req, res) => {
         }
         
         // Simpan pesan ke history
-        await prisma.message.create({
+        const broadcastMessage = await prisma.message.create({
           data: {
             contactId: contact.id,
             direction: "outgoing",
             message: message ? message : `[Media sent: ${media.fileName || 'file'}]`,
           }
         });
+        realtime.publish({ type: 'message', contactId: contact.id, id: broadcastMessage.id, direction: 'outgoing' });
         sentCount++;
         // Delay sedikit agar tidak di-banned spam oleh WhatsApp
         await new Promise(r => setTimeout(r, 1000));
@@ -677,8 +682,9 @@ function writeAiConfig(config: Partial<AiConfig>): AiConfig {
 }
 
 const PORT = process.env.API_PORT || 3001;
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`Bot API is running on port ${PORT}`);
 });
+const realtime = attachRealtime(server, process.env.REALTIME_SECRET || '');
 
 connectToWhatsApp();
