@@ -56,6 +56,10 @@ Di Dashboard ini Anda bisa:
 
 ---
 
+## Pengaturan mobile-first
+
+`/settings` memakai kartu terpisah untuk koneksi, Auto Reply, gaya bahasa, jeda/typing, dan karakter/instruksi. Deskripsi minimal text-sm, input/select 48px, layout satu kolom di HP dan dua kolom saat cukup ruang. Label terhubung ke kontrol, preset ritme punya `aria-pressed`, dan tombol simpan sticky menghormati safe-area perangkat serta menampilkan status perubahan. Semua field lama dan nilai enum backend dipertahankan. Koneksi tetap realtime tanpa polling; putus koneksi membutuhkan konfirmasi supaya tidak tersentuh tanpa sengaja.
+
 ## Mobile UI baseline
 
 Semua halaman aplikasi diuji pada lebar 320/360/390/430px dan tablet/desktop. Input teks/textarea/select minimal 16px di mobile untuk mencegah focus zoom iOS; komponen tombol utama minimal 44px. Dialog memakai batas tinggi `100dvh` dan scroll internal; judul menyisakan ruang tombol tutup. Kartu koneksi menumpuk di mobile dan QR menyesuaikan lebar. Daftar kontak/broadcast/lampiran membatasi teks panjang pada area flex yang `min-width:0`. Jangan menutup overflow horizontal global untuk menutupi layout rusak. Baseline regression: `npm test` di dashboard.

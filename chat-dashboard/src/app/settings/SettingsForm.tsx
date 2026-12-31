@@ -1,364 +1,93 @@
 "use client";
 
-import { useTransition, useState } from "react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-import { updateSettings } from "./actions";
+import { useTransition, useState } from 'react';
+import type { UserStyle } from '@prisma/client';
+import { Bot, MessageSquareText, Timer, UserRound, Save, LoaderCircle, ShieldCheck } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
+import SettingsSection from './SettingsSection';
+import { SettingsToggle, SettingsSelect } from './SettingsControls';
+import { updateSettings } from './actions';
 
-export default function SettingsForm({
-  userStyle,
-  autoReplyEnabled = false,
-  updateAction,
-}: {
-  userStyle: any;
-  autoReplyEnabled?: boolean;
-  updateAction?: (formData: FormData) => Promise<any>;
+const presets = [
+  { label: 'Instan', detail: 'Tanpa jeda', min: 0, max: 0, typing: 0 },
+  { label: 'Cepat', detail: '2–5 detik', min: 2, max: 5, typing: 1 },
+  { label: 'Alami', detail: '3–8 detik', min: 3, max: 8, typing: 2 },
+  { label: 'Santai', detail: '8–18 detik', min: 8, max: 18, typing: 3 },
+];
+
+export default function SettingsForm({ userStyle, autoReplyEnabled = false, updateAction }: {
+  userStyle: UserStyle; autoReplyEnabled?: boolean;
+  updateAction?: (data: FormData) => Promise<{ success: boolean }>;
 }) {
-  const [isPending, startTransition] = useTransition();
-  const [minDelay, setMinDelay] = useState<number>(userStyle.replyDelayMin ?? 3);
-  const [maxDelay, setMaxDelay] = useState<number>(userStyle.replyDelayMax ?? 8);
-  const [typingDelayBefore, setTypingDelayBefore] = useState<number>(userStyle.typingDelayBefore ?? 2);
+  const [pending, startTransition] = useTransition();
+  const [dirty, setDirty] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [minDelay, setMinDelay] = useState(userStyle.replyDelayMin ?? 3);
+  const [maxDelay, setMaxDelay] = useState(userStyle.replyDelayMax ?? 8);
+  const [typingDelay, setTypingDelay] = useState(userStyle.typingDelayBefore ?? 2);
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const formData = new FormData(e.currentTarget);
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
     startTransition(async () => {
       try {
-        const action = updateAction || updateSettings;
-        await action(formData);
-        toast.success("TH Bot settings saved successfully!");
-      } catch (err: any) {
-        toast.error(err?.message || "Failed to save configuration.");
-      }
+        const result = await (updateAction || updateSettings)(data);
+        if (!result.success) throw new Error('Pengaturan belum tersimpan.');
+        setDirty(false); setSaved(true);
+        toast.success('Pengaturan berhasil disimpan.');
+      } catch { toast.error('Pengaturan belum tersimpan. Periksa koneksi lalu coba lagi.'); }
     });
-  };
+  }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-4">
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <Label htmlFor="general-auto-reply" className="text-sm font-bold text-slate-900"><span aria-hidden="true">Auto-Reply AI Pesan WA Masuk</span><span className="sr-only">Auto Reply umum</span></Label>
-            <p className="text-xs text-slate-500 mt-1">
-              Default OFF. Sakelar utama ini harus ON agar Auto Reply kontak dapat berjalan.
-            </p>
+    <form onSubmit={submit} onChange={() => { setDirty(true); setSaved(false); }} className="space-y-4 sm:space-y-6">
+      <fieldset disabled={pending} className="min-w-0 space-y-4 disabled:opacity-70 sm:space-y-6">
+        <SettingsSection id="automation-heading" title="Auto Reply" description="Izin utama untuk balasan otomatis." icon={<Bot className="h-5 w-5" />}>
+          <SettingsToggle name="autoReplyEnabled" label="Auto Reply umum" checked={autoReplyEnabled === true} description="Default OFF. Nyalakan untuk mengizinkan kontak yang sudah dipilih membalas otomatis." />
+          <div className="flex items-start gap-2.5 rounded-xl border border-emerald-100 bg-emerald-50 p-3.5 text-sm leading-6 text-emerald-900"><ShieldCheck className="mt-1 h-4 w-4 shrink-0" aria-hidden="true" /><p>Setiap kontak tetap default <strong>OFF</strong>. Aktifkan lewat toggle di detail kontak. Mematikan sakelar umum menjeda semuanya, tanpa mereset pilihan kontak.</p></div>
+          <div className="border-t border-slate-100 pt-4"><SettingsToggle name="respondToGroups" label="Izinkan balasan di grup" checked={userStyle.respondToGroups} description="Tetap membutuhkan Auto Reply umum dan toggle grup tersebut aktif." /></div>
+        </SettingsSection>
+
+        <SettingsSection id="writing-heading" title="Gaya bahasa" description="Sesuaikan cara bot menulis pesan." icon={<MessageSquareText className="h-5 w-5" />}>
+          <div className="grid min-w-0 gap-5 sm:grid-cols-2">
+            <SettingsSelect name="language" label="Bahasa" value={userStyle.language} options={[["id","Indonesia"],["en","Inggris"],["javanese","Jawa"],["sundanese","Sunda"]]} />
+            <SettingsSelect name="tone" label="Nada bicara" value={userStyle.tone} options={[["casual","Santai"],["professional","Profesional"],["friendly","Ramah"],["sarcastic","Sarkastis / ketus"]]} />
+            <SettingsSelect name="formality" label="Tingkat kesopanan" value={userStyle.formality} options={[["low","Kasual — aku / kamu"],["medium","Netral — saya / Anda"],["high","Formal — Bapak / Ibu"]]} />
+            <SettingsSelect name="messageLength" label="Panjang balasan" value={userStyle.messageLength} options={[["short","Singkat"],["medium","Sedang"],["long","Detail"]]} />
+            <SettingsSelect name="emojiUsage" label="Penggunaan emoji" value={userStyle.emojiUsage} options={[["none","Tanpa emoji"],["low","Sedikit — 1–2 emoji"],["high","Lebih ekspresif"]]} />
           </div>
-          <Switch id="general-auto-reply" aria-label="Auto Reply umum" name="autoReplyEnabled" defaultChecked={autoReplyEnabled === true} />
-        </div>
+          <div className="border-t border-slate-100 pt-4"><SettingsToggle name="slangUsage" label="Gunakan bahasa gaul" checked={userStyle.slangUsage} description="Izinkan singkatan sehari-hari seperti “yg”, “dgn”, dan “bgt”." /></div>
+        </SettingsSection>
 
-        <p className="border-t border-slate-100 pt-4 text-sm text-slate-600">
-          General ON hanya mengizinkan fitur berjalan. Setiap kontak default OFF; aktifkan satu per satu lewat toggle Auto Reply di header detail kontak. General OFF menjeda semuanya tanpa mereset pilihan kontak.
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="space-y-3">
-          <Label className="text-slate-600">Language</Label>
-          <Select name="language" defaultValue={userStyle.language}>
-            <SelectTrigger className="w-full bg-slate-50 border-slate-200 text-slate-900 h-12 rounded-sm focus:ring-blue-500">
-              <SelectValue placeholder="Select language" />
-            </SelectTrigger>
-            <SelectContent className="bg-slate-50 border border-slate-200 text-slate-900 rounded-sm">
-              <SelectItem value="id">Indonesian</SelectItem>
-              <SelectItem value="en">English</SelectItem>
-              <SelectItem value="javanese">Javanese</SelectItem>
-              <SelectItem value="sundanese">Sundanese</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        
-        <div className="space-y-3">
-          <Label className="text-slate-600">Tone</Label>
-          <Select name="tone" defaultValue={userStyle.tone}>
-            <SelectTrigger className="w-full bg-slate-50 border-slate-200 text-slate-900 h-12 rounded-sm focus:ring-blue-500">
-              <SelectValue placeholder="Select tone" />
-            </SelectTrigger>
-            <SelectContent className="bg-slate-50 border border-slate-200 text-slate-900 rounded-sm">
-              <SelectItem value="casual">Casual / Santai</SelectItem>
-              <SelectItem value="professional">Professional</SelectItem>
-              <SelectItem value="friendly">Friendly / Ramah</SelectItem>
-              <SelectItem value="sarcastic">Sarcastic / Ketus</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="space-y-3">
-          <Label className="text-slate-600">Formality Level</Label>
-          <Select name="formality" defaultValue={userStyle.formality}>
-            <SelectTrigger className="w-full bg-slate-50 border-slate-200 text-slate-900 h-12 rounded-sm focus:ring-blue-500">
-              <SelectValue placeholder="Select formality" />
-            </SelectTrigger>
-            <SelectContent className="bg-slate-50 border border-slate-200 text-slate-900 rounded-sm">
-              <SelectItem value="low">Low (Gue/Lu, Aku/Kamu)</SelectItem>
-              <SelectItem value="medium">Medium (Saya/Anda)</SelectItem>
-              <SelectItem value="high">High (Bapak/Ibu, Sangat Sopan)</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="space-y-3">
-          <Label className="text-slate-600">Message Length</Label>
-          <Select name="messageLength" defaultValue={userStyle.messageLength}>
-            <SelectTrigger className="w-full bg-slate-50 border-slate-200 text-slate-900 h-12 rounded-sm focus:ring-blue-500">
-              <SelectValue placeholder="Select length" />
-            </SelectTrigger>
-            <SelectContent className="bg-slate-50 border border-slate-200 text-slate-900 rounded-sm">
-              <SelectItem value="short">Short (To the point)</SelectItem>
-              <SelectItem value="medium">Medium (Balanced)</SelectItem>
-              <SelectItem value="long">Long (Detailed)</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="space-y-3">
-          <Label className="text-slate-600">Emoji Usage</Label>
-          <Select name="emojiUsage" defaultValue={userStyle.emojiUsage}>
-            <SelectTrigger className="w-full bg-slate-50 border-slate-200 text-slate-900 h-12 rounded-sm focus:ring-blue-500">
-              <SelectValue placeholder="Select emoji usage" />
-            </SelectTrigger>
-            <SelectContent className="bg-slate-50 border border-slate-200 text-slate-900 rounded-sm">
-              <SelectItem value="none">None (Tanpa Emoji)</SelectItem>
-              <SelectItem value="low">Low (1-2 Emoji)</SelectItem>
-              <SelectItem value="high">High (Banyak Emoji 🔥💯)</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-
-      <div className="pt-4 flex items-center justify-between border-t border-slate-200">
-        <div>
-          <h4 className="text-slate-900 font-medium text-sm">Use Slang / Bahasa Gaul</h4>
-          <p className="text-xs text-slate-500 mt-1">Mengizinkan AI menggunakan singkatan spt &quot;yg&quot;, &quot;dgn&quot;, &quot;bgt&quot;.</p>
-        </div>
-        <Switch name="slangUsage" defaultChecked={userStyle.slangUsage} className="data-[state=checked]:bg-blue-600" />
-      </div>
-
-      <div className="pt-4 flex items-center justify-between border-t border-slate-200">
-        <div>
-          <h4 className="text-slate-900 font-medium text-sm">Respond to Group Chats</h4>
-          <p className="text-xs text-slate-500 mt-1">Jika aktif, bot juga akan merespons pesan di dalam grup WA.</p>
-        </div>
-        <Switch name="respondToGroups" defaultChecked={userStyle.respondToGroups} className="data-[state=checked]:bg-blue-600" />
-      </div>
-
-      {/* Human-like Reply Delay & Typing Simulation */}
-      <div className="pt-6 border-t border-slate-200">
-        <div className="mb-4">
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-base">⏳</span>
-            <Label className="text-slate-800 font-semibold text-sm">Durasi & Ritme Balasan (Anti Kelihatan AI)</Label>
-            <span className="bg-amber-100 text-amber-800 text-[10px] font-semibold px-2 py-0.5 rounded-full">Human-like</span>
-          </div>
-          <p className="text-xs text-slate-500 leading-relaxed">
-            Bot akan menunggu jeda acak sebelum membalas agar terkesan manusiawi dan tidak langsung membalas dalam hitungan milidetik.
-          </p>
-        </div>
-
-        {/* Quick Presets */}
-        <div className="mb-4">
-          <Label className="text-xs text-slate-500 mb-2 block font-medium">Pilihan Cepat (Presets):</Label>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {[
-              { label: "Instan", desc: "0 dtk (Langsung)", min: 0, max: 0, typingBefore: 0 },
-              { label: "Cepat", desc: "2 - 5 dtk (Baca 1s)", min: 2, max: 5, typingBefore: 1 },
-              { label: "Alami", desc: "3 - 8 dtk (Baca 2s)", min: 3, max: 8, typingBefore: 2, badge: "Rekomendasi" },
-              { label: "Santai", desc: "8 - 18 dtk (Baca 3s)", min: 8, max: 18, typingBefore: 3 },
-            ].map((preset) => {
-              const isSelected = minDelay === preset.min && maxDelay === preset.max;
-              return (
-                <button
-                  key={preset.label}
-                  type="button"
-                  onClick={() => {
-                    setMinDelay(preset.min);
-                    setMaxDelay(preset.max);
-                    setTypingDelayBefore(preset.typingBefore);
-                  }}
-                  className={`p-2.5 rounded-sm border text-left transition-all relative ${
-                    isSelected
-                      ? "border-blue-500 bg-blue-50 text-blue-900 ring-1 ring-blue-500"
-                      : "border-slate-200 bg-white hover:border-slate-300 text-slate-700"
-                  }`}
-                >
-                  {preset.badge && (
-                    <span className="absolute -top-2 right-1.5 bg-blue-600 text-white text-[9px] font-bold px-1.5 py-0.2 rounded-full">
-                      {preset.badge}
-                    </span>
-                  )}
-                  <div className="font-semibold text-xs">{preset.label}</div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">{preset.desc}</div>
-                </button>
-              );
+        <SettingsSection id="timing-heading" title="Jeda & indikator mengetik" description="Atur ritme balasan sesuai kebutuhan." icon={<Timer className="h-5 w-5" />}>
+          <div><p id="preset-label" className="mb-3 text-sm font-semibold text-slate-700">Pilihan cepat</p><div role="group" aria-labelledby="preset-label" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {presets.map(preset => {
+              const selected = minDelay === preset.min && maxDelay === preset.max && typingDelay === preset.typing;
+              return <button key={preset.label} type="button" aria-pressed={selected} onClick={() => { setMinDelay(preset.min); setMaxDelay(preset.max); setTypingDelay(preset.typing); setDirty(true); setSaved(false); }} className={`min-h-[72px] min-w-0 rounded-xl border px-3 py-3 text-left transition ${selected ? 'border-emerald-500 bg-emerald-50 ring-1 ring-emerald-500' : 'border-slate-200 bg-slate-50 hover:bg-slate-100'}`}><span className="block text-sm font-semibold text-slate-900">{preset.label}</span><span className="mt-1 block text-sm text-slate-500">{preset.detail}</span></button>;
             })}
+          </div></div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div><label htmlFor="reply-delay-min" className="mb-2 block text-sm font-semibold text-slate-700">Jeda minimal <span className="font-normal text-slate-500">(detik)</span></label><Input id="reply-delay-min" name="replyDelayMin" type="number" inputMode="numeric" min={0} max={120} value={minDelay} onChange={event => setMinDelay(Math.max(0, Number(event.target.value) || 0))} className="h-12 rounded-xl bg-slate-50 text-base" /></div>
+            <div><label htmlFor="reply-delay-max" className="mb-2 block text-sm font-semibold text-slate-700">Jeda maksimal <span className="font-normal text-slate-500">(detik)</span></label><Input id="reply-delay-max" name="replyDelayMax" type="number" inputMode="numeric" min={0} max={120} value={maxDelay} onChange={event => setMaxDelay(Math.max(0, Number(event.target.value) || 0))} className="h-12 rounded-xl bg-slate-50 text-base" /></div>
           </div>
+          <p className="rounded-xl bg-slate-50 px-3 py-2.5 text-sm leading-6 text-slate-600">{minDelay === 0 && maxDelay === 0 ? 'Balasan dikirim tanpa jeda tambahan setelah AI selesai.' : `Jeda acak ${Math.min(minDelay,maxDelay)}–${Math.max(minDelay,maxDelay)} detik sebelum mengirim balasan.`}</p>
+          <div className="border-t border-slate-100 pt-4"><SettingsToggle name="simulateTyping" label="Tampilkan sedang mengetik" checked={userStyle.simulateTyping ?? true} description="Tampilkan indikator mengetik sebelum balasan dikirim." /></div>
+          <div><label htmlFor="typing-delay" className="mb-2 block text-sm font-semibold text-slate-700">Jeda sebelum mengetik <span className="font-normal text-slate-500">(detik)</span></label><Input id="typing-delay" name="typingDelayBefore" type="number" inputMode="numeric" min={0} max={30} value={typingDelay} onChange={event => setTypingDelay(Math.max(0, Number(event.target.value) || 0))} className="h-12 rounded-xl bg-slate-50 text-base" /><p className="mt-2 text-sm leading-6 text-slate-500">Waktu tunggu sebelum indikator mengetik mulai muncul.</p></div>
+        </SettingsSection>
+
+        <SettingsSection id="persona-heading" title="Karakter & instruksi" description="Beri konteks agar balasan terasa sesuai denganmu." icon={<UserRound className="h-5 w-5" />}>
+          <div><label htmlFor="persona" className="mb-2 block text-sm font-semibold text-slate-700">Karakter kamu</label><Textarea id="persona" name="persona" defaultValue={userStyle.persona || ''} rows={5} placeholder="Contoh: Saya suka jawaban singkat, santai, dan sering memakai kata “sip”." className="min-h-36 resize-y rounded-xl bg-slate-50 text-base leading-7" /><p className="mt-2 text-sm leading-6 text-slate-500">Ceritakan cara bicara, kebiasaan, dan sapaan yang kamu gunakan.</p></div>
+          <div><label htmlFor="custom-instructions" className="mb-2 block text-sm font-semibold text-slate-700">Instruksi tambahan <span className="font-normal text-slate-400">(opsional)</span></label><Textarea id="custom-instructions" name="customInstructions" defaultValue={userStyle.customInstructions || ''} rows={4} placeholder="Contoh: Jawab ringkas. Jangan membuat janji tanpa persetujuan saya." className="min-h-28 resize-y rounded-xl bg-slate-50 text-base leading-7" /></div>
+        </SettingsSection>
+      </fieldset>
+      <div className="sticky bottom-0 z-20 -mx-3 border-t border-slate-200 bg-white/95 px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] backdrop-blur sm:mx-0 sm:rounded-2xl sm:border sm:px-5" data-settings-save>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          <p aria-live="polite" className="text-center text-sm text-slate-500 sm:text-left">{pending ? 'Menyimpan pengaturan…' : dirty ? 'Ada perubahan yang belum disimpan' : saved ? 'Semua perubahan sudah disimpan' : 'Perubahan berlaku setelah disimpan'}</p>
+          <Button type="submit" disabled={pending} className="h-12 w-full rounded-xl bg-emerald-600 text-base font-semibold text-white hover:bg-emerald-700 sm:w-auto sm:min-w-48">{pending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{pending ? 'Menyimpan…' : 'Simpan pengaturan'}</Button>
         </div>
-
-        {/* Custom Min / Max Inputs */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-white p-4 rounded-sm border border-slate-200">
-          <div>
-            <Label className="text-xs text-slate-600 font-medium mb-1.5 block">
-              Total Jeda Minimal (Detik)
-            </Label>
-            <div className="relative">
-              <Input
-                type="number"
-                name="replyDelayMin"
-                min="0"
-                max="120"
-                value={minDelay}
-                onChange={(e) => setMinDelay(Math.max(0, parseInt(e.target.value) || 0))}
-                className="h-10 text-sm pr-12"
-              />
-              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-medium">detik</span>
-            </div>
-            <p className="text-[11px] text-slate-400 mt-1">Waktu tunggu total paling cepat</p>
-          </div>
-
-          <div>
-            <Label className="text-xs text-slate-600 font-medium mb-1.5 block">
-              Total Jeda Maksimal (Detik)
-            </Label>
-            <div className="relative">
-              <Input
-                type="number"
-                name="replyDelayMax"
-                min="0"
-                max="120"
-                value={maxDelay}
-                onChange={(e) => setMaxDelay(Math.max(0, parseInt(e.target.value) || 0))}
-                className="h-10 text-sm pr-12"
-              />
-              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-medium">detik</span>
-            </div>
-            <p className="text-[11px] text-slate-400 mt-1">Waktu tunggu total paling lambat</p>
-          </div>
-
-          <div className="sm:col-span-2 pt-2 border-t border-slate-100 flex items-center gap-2 text-xs text-slate-600">
-            <span className="text-blue-500">💡</span>
-            <span>
-              {minDelay === 0 && maxDelay === 0 ? (
-                <>AI akan membalas <b>langsung seketika</b> tanpa jeda.</>
-              ) : minDelay === maxDelay ? (
-                <>AI akan selalu membalas setelah jeda tepat <b>{minDelay} detik</b>.</>
-              ) : (
-                <>AI akan membalas secara acak antara <b>{Math.min(minDelay, maxDelay)} s/d {Math.max(minDelay, maxDelay)} detik</b> untuk setiap pesan.</>
-              )}
-            </span>
-          </div>
-        </div>
-
-        {/* Simulate Typing Toggle & Read Delay */}
-        <div className="mt-4 p-4 rounded-sm bg-white border border-slate-200 space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="pr-4">
-              <div className="flex items-center gap-2">
-                <h4 className="text-slate-900 font-medium text-sm">Simulasi Mengetik (Typing Indicator)</h4>
-                <span className="bg-emerald-100 text-emerald-800 text-[10px] font-semibold px-1.5 py-0.5 rounded">
-                  Sangat Natural
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                WhatsApp akan menampilkan status <i>&quot;Sedang mengetik...&quot;</i> ke lawan bicara sebelum pesan terkirim.
-              </p>
-            </div>
-            <Switch 
-              name="simulateTyping" 
-              defaultChecked={userStyle.simulateTyping ?? true} 
-              className="data-[state=checked]:bg-blue-600 flex-shrink-0" 
-            />
-          </div>
-
-          <div className="pt-3 border-t border-slate-100">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <Label className="text-xs text-slate-800 font-semibold block">
-                  Jeda Sebelum Mulai Mengetik (Waktu Baca Notifikasi / Mikir)
-                </Label>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  Waktu jeda diam saat pesan baru masuk sebelum status <i>&quot;Sedang mengetik...&quot;</i> muncul (agar tidak langsung mengetik dalam hitungan milidetik).
-                </p>
-              </div>
-              <div className="relative w-full sm:w-36 flex-shrink-0">
-                <Input
-                  type="number"
-                  name="typingDelayBefore"
-                  min="0"
-                  max="30"
-                  value={typingDelayBefore}
-                  onChange={(e) => setTypingDelayBefore(Math.max(0, parseInt(e.target.value) || 0))}
-                  className="h-9 text-sm pr-12"
-                />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 font-medium">detik</span>
-              </div>
-            </div>
-            <div className="mt-2.5 text-[11px] text-blue-700 bg-blue-50/80 p-2.5 rounded border border-blue-100 flex items-center gap-2">
-              <span className="text-base">👤</span>
-              <span>
-                Alur natural: <b>Pesan masuk</b> ➔ Jeda diam <b>{typingDelayBefore} dtk</b> (membaca pesan) ➔ Status <b>&quot;Sedang mengetik...&quot;</b> ➔ <b>Pesan terkirim</b>.
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Persona Section */}
-      <div className="pt-4 border-t border-slate-200">
-        <div className="mb-4">
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-base">🎭</span>
-            <Label className="text-slate-800 font-semibold text-sm">Persona AI (Karakter Kamu)</Label>
-          </div>
-          <p className="text-xs text-slate-500 leading-relaxed">
-            Deskripsikan dirimu sedetail mungkin — cara bicara, kata-kata khas, kebiasaan, dan bagaimana kamu merespons situasi tertentu.
-            Semakin detail, semakin mirip AI dengan kamu.
-          </p>
-          <div className="mt-2 bg-blue-50 border border-blue-100 rounded-sm p-3">
-            <p className="text-xs text-blue-700 font-medium mb-1">Contoh isian yang bagus:</p>
-            <p className="text-xs text-blue-600 italic leading-relaxed">
-              &quot;Saya Taufik, cowok 25 tahun. Saya sering pakai kata &apos;gas&apos;, &apos;bro&apos;, &apos;sip&apos;, &apos;wkwk&apos;. 
-              Kalau diajak janjian saya bilang &apos;ntar konfirmasi dulu ya&apos;. 
-              Kalau ada yang nanya kerjaan, jawab &apos;lagi sibuk, nanti coba tanya lagi&apos;. 
-              Saya tidak suka basa-basi panjang dan lebih suka jawaban singkat tapi jelas.&quot;
-            </p>
-          </div>
-        </div>
-        <Textarea 
-          name="persona" 
-          defaultValue={userStyle.persona || ""} 
-          rows={6}
-          placeholder="Deskripsikan karaktermu di sini: cara bicara, kata-kata khas, kebiasaanmu, bagaimana cara kamu merespons situasi tertentu..."
-          className="resize-none text-sm"
-        />
-      </div>
-
-      {/* Custom Instructions */}
-      <div className="pt-4 border-t border-slate-200">
-        <Label className="text-slate-600 mb-2 block">Custom Instructions (Opsional)</Label>
-        <p className="text-xs text-slate-500 mb-4">
-          Instruksi spesifik agar bot tidak terdengar kaku. Contoh: <i className="text-slate-500">&quot;Gunakan kata &apos;gue&apos; dan &apos;lu&apos;. Jangan panggil &apos;Bapak/Ibu&apos;. Jawab sesingkat mungkin tanpa basa-basi.&quot;</i>
-        </p>
-        <Textarea 
-          name="customInstructions" 
-          defaultValue={userStyle.customInstructions || ""} 
-          rows={4}
-          placeholder="Masukkan instruksi khusus di sini..."
-          className="resize-none"
-        />
-      </div>
-
-      <div className="pt-6">
-        <Button 
-          type="submit" 
-          disabled={isPending}
-          className="w-full h-14 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-base font-bold rounded-sm transition-all shadow-lg shadow-blue-500/25 active:scale-[0.98]"
-        >
-          {isPending ? "Saving TH Bot settings..." : "Save TH Bot settings"}
-        </Button>
       </div>
     </form>
   );

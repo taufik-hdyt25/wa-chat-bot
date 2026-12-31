@@ -9,5 +9,5 @@ test('dialogs scroll inside dynamic viewport and reserve space for close button'
  const source=read('components/ui/dialog.tsx');assert.match(source,/max-h-\[calc\(100dvh-2rem\)\]/);assert.match(source,/overflow-y-auto/);assert.match(source,/pr-9/);
 });
 test('connection card stacks on mobile and QR scales within available width',()=>{
- const source=read('app/settings/ConnectionStatus.tsx');assert.match(source,/flex-col items-start/);assert.match(source,/width: '100%', height: 'auto'/);
+ const source=read('app/settings/ConnectionStatus.tsx');assert.match(source,/flex flex-col gap-2 sm:flex-row/);assert.match(source,/width: '100%', height: 'auto'/);
 });
