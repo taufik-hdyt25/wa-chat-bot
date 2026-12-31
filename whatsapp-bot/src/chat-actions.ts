@@ -26,7 +26,7 @@ export function registerChatActions(app: Express, db: PrismaClient,
     try {
       const found = await db.contact.findUnique({ where: { id }, select: { id: true } });
       if (!found) return res.status(404).json({ error: 'Contact not found' });
-      await db.contact.update({ where: { id }, data: { aiMode: enabled ? 'auto_reply' : 'manual' } });
+      await db.contact.update({ where: { id }, data: { aiMode: enabled ? 'auto_reply' : 'manual', autoReplyOptIn: enabled } });
       publish({ type: 'chat', contactId: id });
       return res.json({ success: true, enabled });
     } catch { return res.status(500).json({ error: 'Pengaturan Auto Reply belum tersimpan.' }); }

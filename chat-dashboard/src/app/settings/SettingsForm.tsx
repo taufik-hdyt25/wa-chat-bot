@@ -13,35 +13,20 @@ import { updateSettings } from "./actions";
 export default function SettingsForm({
   userStyle,
   autoReplyEnabled = false,
-  autoReplyScope = "all",
-  autoReplyContactIds = [],
-  contacts = [],
   updateAction,
 }: {
   userStyle: any;
   autoReplyEnabled?: boolean;
-  autoReplyScope?: "all" | "selected";
-  autoReplyContactIds?: number[];
-  contacts?: Array<{ id: number; name: string | null; phoneNumber: string }>;
   updateAction?: (formData: FormData) => Promise<any>;
 }) {
   const [isPending, startTransition] = useTransition();
   const [minDelay, setMinDelay] = useState<number>(userStyle.replyDelayMin ?? 3);
   const [maxDelay, setMaxDelay] = useState<number>(userStyle.replyDelayMax ?? 8);
   const [typingDelayBefore, setTypingDelayBefore] = useState<number>(userStyle.typingDelayBefore ?? 2);
-  const [contactSearch, setContactSearch] = useState("");
-  const [selectedContactIds, setSelectedContactIds] = useState<number[]>(autoReplyContactIds);
-
-  const filteredContacts = contacts.filter((contact) => {
-    const query = contactSearch.trim().toLowerCase();
-    if (!query) return true;
-    return `${contact.name || ""} ${contact.phoneNumber}`.toLowerCase().includes(query);
-  });
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
-    formData.set("autoReplyContactIds", selectedContactIds.join(","));
     startTransition(async () => {
       try {
         const action = updateAction || updateSettings;
@@ -66,53 +51,9 @@ export default function SettingsForm({
           <Switch id="general-auto-reply" aria-label="Auto Reply umum" name="autoReplyEnabled" defaultChecked={autoReplyEnabled === true} />
         </div>
 
-        <div className="border-t border-slate-100 pt-4 space-y-3">
-          <Label className="text-sm font-semibold text-slate-800">Target auto-reply</Label>
-          <div className="flex flex-col gap-2 text-sm">
-            <label className="flex items-center gap-2">
-              <input type="radio" name="autoReplyScope" value="all" defaultChecked={autoReplyScope === "all"} />
-              Semua kontak yang diizinkan AI
-            </label>
-            <label className="flex items-center gap-2">
-              <input type="radio" name="autoReplyScope" value="selected" defaultChecked={autoReplyScope === "selected"} />
-              Hanya kontak yang dipilih
-            </label>
-          </div>
-          {contacts.length > 0 && (
-            <Input
-              type="search"
-              value={contactSearch}
-              onChange={(event) => setContactSearch(event.target.value)}
-              placeholder="Cari nama atau nomor kontak..."
-              aria-label="Cari kontak auto-reply"
-              className="h-10 bg-white text-sm"
-            />
-          )}
-          <div className="max-h-48 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-2 space-y-1">
-            {contacts.length === 0 ? (
-              <p className="p-2 text-xs text-slate-500">Belum ada kontak tersimpan.</p>
-            ) : filteredContacts.length === 0 ? (
-              <p className="p-2 text-xs text-slate-500">Kontak tidak ditemukan.</p>
-            ) : filteredContacts.map((contact) => (
-              <label key={contact.id} className="flex min-h-11 min-w-0 items-center gap-2 rounded px-2 py-2 hover:bg-white">
-                <input
-                  type="checkbox"
-                  name="autoReplyContactIds"
-                  value={contact.id}
-                  checked={selectedContactIds.includes(contact.id)}
-                  onChange={(event) => {
-                    setSelectedContactIds((current) => event.target.checked
-                      ? [...new Set([...current, contact.id])]
-                      : current.filter((id) => id !== contact.id));
-                  }}
-                />
-                <span className="min-w-0 flex-1 truncate text-sm text-slate-700">{contact.name || contact.phoneNumber}</span>
-                {contact.name && <span className="ml-auto hidden max-w-[45%] truncate text-xs text-slate-400 sm:inline">{contact.phoneNumber}</span>}
-              </label>
-            ))}
-          </div>
-          <p className="text-[11px] text-slate-500">Mode “Semua kontak” mengabaikan daftar pilihan. Mode “Hanya kontak yang dipilih” hanya membalas ID yang dicentang.</p>
-        </div>
+        <p className="border-t border-slate-100 pt-4 text-sm text-slate-600">
+          General ON hanya mengizinkan fitur berjalan. Setiap kontak default OFF; aktifkan satu per satu lewat toggle Auto Reply di header detail kontak. General OFF menjeda semuanya tanpa mereset pilihan kontak.
+        </p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

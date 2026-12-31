@@ -14,7 +14,8 @@ export function normalizeAiConfig(value: unknown): AiConfig {
   };
 }
 
-export function canAutoReply(config: AiConfig, contactId: number, mode: string): boolean {
-  return config.autoReplyEnabled === true && (mode === 'auto_reply' || mode === 'suggest_reply')
-    && (config.autoReplyScope === 'all' || config.autoReplyContactIds.includes(contactId));
+export function canAutoReply(config: AiConfig, _contactId: number, mode: string, optedIn = false): boolean {
+  // Legacy global target lists never grant or veto the explicit contact switch.
+  return config.autoReplyEnabled === true && optedIn === true
+    && (mode === 'auto_reply' || mode === 'suggest_reply');
 }

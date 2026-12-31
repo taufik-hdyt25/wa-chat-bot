@@ -107,7 +107,6 @@ export default async function ContactDetail({ params }: { params: Promise<{ id: 
   }
 
   const aiConfig = readAiConfig();
-  const autoReplyAllowed = aiConfig.autoReplyScope === 'all' || aiConfig.autoReplyContactIds.includes(contact.id);
   const latestUnread = contact.messages.filter(message => message.direction === 'incoming' && !message.isRead && message.waMessageId).at(-1);
   const unreadKey = contact.unreadCount > 0 || contact.waMarkedUnread || latestUnread
     ? `${contact.id}:${latestUnread?.id || 0}:${contact.unreadCount}:${contact.waMarkedUnread}` : null;
@@ -122,7 +121,7 @@ export default async function ContactDetail({ params }: { params: Promise<{ id: 
           // eslint-disable-next-line @next/next/no-img-element
           <img src={contact.profilePictureUrl} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />
         ) : <div aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-800">{(contact.name || contact.phoneNumber).charAt(0).toUpperCase()}</div>}
-        subtitle={<div><p className="truncate leading-4" title={contact.phoneNumber}>{contact.phoneNumber}</p><ContactAutoReply contactId={contact.id} enabled={contact.aiMode === 'auto_reply' || contact.aiMode === 'suggest_reply'} globalEnabled={aiConfig.autoReplyEnabled} allowed={autoReplyAllowed} /></div>}
+        subtitle={<div><p className="truncate leading-4" title={contact.phoneNumber}>{contact.phoneNumber}</p><ContactAutoReply contactId={contact.id} enabled={contact.autoReplyOptIn && (contact.aiMode === 'auto_reply' || contact.aiMode === 'suggest_reply')} globalEnabled={aiConfig.autoReplyEnabled} /></div>}
         actions={<EditSettingsModal contact={contact} />} />
 
       {/* Chat Interface */}

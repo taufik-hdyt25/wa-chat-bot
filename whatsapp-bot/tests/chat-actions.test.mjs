@@ -82,9 +82,9 @@ test('legacy rows without WhatsApp keys are not claimed to have synced read stat
 test('contact auto reply toggle changes only its mode and broadcasts the contact change',async t=>{
  const db=await database(t);const{c}=await incoming(db);const{request,events}=await api(t,db,null);
  assert.equal((await request(`${c.id}/auto-reply`,'POST',true,{enabled:false})).status,200);
- let row=await db.contact.findUniqueOrThrow({where:{id:c.id}});assert.equal(row.aiMode,'manual');assert.equal(row.relationship,'preserve');assert.equal(row.unreadCount,1);
+ let row=await db.contact.findUniqueOrThrow({where:{id:c.id}});assert.equal(row.aiMode,'manual');assert.equal(row.autoReplyOptIn,false);assert.equal(row.relationship,'preserve');assert.equal(row.unreadCount,1);
  assert.equal((await request(`${c.id}/auto-reply`,'POST',true,{enabled:true})).status,200);
- row=await db.contact.findUniqueOrThrow({where:{id:c.id}});assert.equal(row.aiMode,'auto_reply');
+ row=await db.contact.findUniqueOrThrow({where:{id:c.id}});assert.equal(row.aiMode,'auto_reply');assert.equal(row.autoReplyOptIn,true);
  assert.equal(events.length,2);assert.deepEqual(events[0],{type:'chat',contactId:c.id});
 });
 
@@ -92,7 +92,8 @@ test('contact toggle rejects unauthenticated requests and non-boolean values',as
  const db=await database(t);const{c}=await incoming(db);const{request}=await api(t,db,null);
  assert.equal((await request(`${c.id}/auto-reply`,'POST',false,{enabled:false})).status,401);
  for(const enabled of ['true',1,null])assert.equal((await request(`${c.id}/auto-reply`,'POST',true,{enabled})).status,400);
- assert.equal((await db.contact.findUniqueOrThrow({where:{id:c.id}})).aiMode,'auto_reply');
+ assert.equal((await db.contact.findUniqueOrThrow({where:{id:c.id}})).aiMode,'manual');
+ assert.equal((await db.contact.findUniqueOrThrow({where:{id:c.id}})).autoReplyOptIn,false);
 });
 
 test('global config refresh requires authentication and invalidates all realtime subscribers',async t=>{

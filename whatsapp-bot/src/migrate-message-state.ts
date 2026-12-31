@@ -7,6 +7,7 @@ export async function migrateMessageState(db: PrismaClient) {
     const contact = await tx.$queryRawUnsafe<Array<{ name: string }>>('PRAGMA table_info("Contact")');
     const message = await tx.$queryRawUnsafe<Array<{ name: string }>>('PRAGMA table_info("Message")');
     const changes = [
+      ['Contact', contact, 'autoReplyOptIn', 'BOOLEAN NOT NULL DEFAULT false'],
       ['Contact', contact, 'waJid', 'TEXT'],
       ['Contact', contact, 'unreadCount', 'INTEGER NOT NULL DEFAULT 0'],
       ['Contact', contact, 'waMarkedUnread', 'BOOLEAN NOT NULL DEFAULT false'],

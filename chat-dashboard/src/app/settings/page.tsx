@@ -12,10 +12,6 @@ export default async function SettingsPage() {
   if (!userStyle) userStyle = await prisma.userStyle.create({ data: {} });
 
   const aiConfig = readAiConfig();
-  const contacts = await prisma.contact.findMany({
-    select: { id: true, name: true, phoneNumber: true },
-    orderBy: { updatedAt: 'desc' },
-  });
 
   return (
     <div className="min-h-screen bg-[#f4f7fb] text-slate-700 font-sans">
@@ -27,9 +23,7 @@ export default async function SettingsPage() {
           <p className="text-slate-500 text-sm">Configure how TH Bot speaks and replies on your behalf.</p>
         </div>
         <div className="bg-slate-50 shadow-sm border border-slate-100 rounded-3xl border border-slate-200 p-4 sm:p-8 shadow-xl">
-          <SettingsForm userStyle={userStyle} autoReplyEnabled={aiConfig.autoReplyEnabled}
-            autoReplyScope={aiConfig.autoReplyScope as 'all' | 'selected'} autoReplyContactIds={aiConfig.autoReplyContactIds}
-            contacts={contacts} updateAction={updateSettings} />
+          <SettingsForm userStyle={userStyle} autoReplyEnabled={aiConfig.autoReplyEnabled} updateAction={updateSettings} />
         </div>
       </main>
     </div>

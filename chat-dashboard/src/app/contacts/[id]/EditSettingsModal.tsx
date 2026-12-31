@@ -14,13 +14,6 @@ import {
   DialogTrigger,
   DialogFooter,
 } from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -72,18 +65,8 @@ export default function EditSettingsModal({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-6 pt-4">
-          <div className="space-y-2">
-            <label className="text-sm font-medium text-slate-600">TH Bot Response Mode</label>
-            <Select name="aiMode" defaultValue={contact.aiMode}>
-              <SelectTrigger className="bg-slate-50 text-slate-900 focus:ring-blue-500">
-                <SelectValue placeholder="Pilih Mode" />
-              </SelectTrigger>
-              <SelectContent className="bg-slate-50 border border-slate-200 text-slate-900 rounded-sm">
-                <SelectItem value="auto_reply">Auto Reply (Bot membalas langsung)</SelectItem>
-                <SelectItem value="suggest_reply">AI Reply (TH Bot membalas otomatis)</SelectItem>
-                <SelectItem value="manual">Manual (Matikan AI untuk kontak ini)</SelectItem>
-              </SelectContent>
-            </Select>
+          <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-3 text-sm text-emerald-900">
+            Aktifkan atau matikan Auto Reply melalui toggle di header chat. General ON tidak otomatis mengaktifkan kontak ini.
           </div>
 
           <div className="space-y-2">

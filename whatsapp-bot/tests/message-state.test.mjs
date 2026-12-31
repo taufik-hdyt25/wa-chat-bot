@@ -20,6 +20,18 @@ test('additive migration is repeatable and preserves old messages without invent
   assert.equal((await db.contact.findFirstOrThrow()).unreadCount,0);
 });
 
+test('migration defaults old and future contacts OFF without resetting explicit opt-ins on restart', async t=>{
+ const db=await database(t,async p=>{
+  await p.$executeRawUnsafe("INSERT INTO Contact (id,phoneNumber,aiMode) VALUES (1,'6281000000001','auto_reply')");
+ });
+ assert.equal((await db.contact.findUniqueOrThrow({where:{id:1}})).autoReplyOptIn,false);
+ const fresh=await db.contact.create({data:{phoneNumber:'6281000000002'}});
+ assert.equal(fresh.autoReplyOptIn,false);assert.equal(fresh.aiMode,'manual');
+ await db.contact.update({where:{id:1},data:{autoReplyOptIn:true}});
+ await migrateMessageState(db);
+ assert.equal((await db.contact.findUniqueOrThrow({where:{id:1}})).autoReplyOptIn,true);
+});
+
 test('receipt state is monotonic; late delivered/error never turns a read message unread', () => {
   assert.equal(nextReceiptStatus(4,2),4);assert.equal(nextReceiptStatus(4,0),4);
   assert.equal(nextReceiptStatus(1,0),0);assert.equal(nextReceiptStatus(null,3),3);

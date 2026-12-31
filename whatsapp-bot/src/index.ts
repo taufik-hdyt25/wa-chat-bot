@@ -276,14 +276,7 @@ async function createWhatsAppConnection() {
 
             // 3. Jika pesan masuk dan diizinkan, TH Bot membalas otomatis
             const aiConfig = readAiConfig();
-            const contactAllowed = aiConfig.autoReplyScope === "all"
-              || aiConfig.autoReplyContactIds.includes(contact.id);
-
-            if (!isFromMe && aiConfig.autoReplyEnabled && !contactAllowed) {
-              console.log(`[Auto reply skipped] Kontak ${contact.name || contact.phoneNumber} (ID ${contact.id}) tidak termasuk kontak terpilih.`);
-            }
-
-            if (!isFromMe && canAutoReply(aiConfig, contact.id, contact.aiMode)) {
+            if (!isFromMe && canAutoReply(aiConfig, contact.id, contact.aiMode, contact.autoReplyOptIn)) {
               if (contact.aiMode === "suggest_reply" || contact.aiMode === "auto_reply") {
                 console.log(`Auto reply ke ${contact.phoneNumber}...`);
                 const startTime = Date.now();
@@ -345,7 +338,7 @@ async function createWhatsAppConnection() {
                     // Re-check the master switch, target, and contact after asynchronous draft/delay work.
                     const latestContact = await prisma.contact.findUnique({ where: { id: contact.id } });
                     const messageStillExists = await prisma.message.count({ where: { id: savedMessage.id } });
-                    if (!latestContact || !messageStillExists || !canAutoReply(readAiConfig(), contact.id, latestContact.aiMode)) {
+                    if (!latestContact || !messageStillExists || !canAutoReply(readAiConfig(), contact.id, latestContact.aiMode, latestContact.autoReplyOptIn)) {
                       await sock.sendPresenceUpdate('paused', remoteJid).catch(() => {});
                       continue;
                     }

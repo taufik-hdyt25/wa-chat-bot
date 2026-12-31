@@ -18,11 +18,9 @@ export async function updateSettings(formData: FormData) {
     const typingDelayBefore = isNaN(rawTypingBefore) ? 2 : Math.max(0, rawTypingBefore);
     const simulateTyping = formData.get("simulateTyping") === "on";
     const autoReplyEnabled = formData.get("autoReplyEnabled") === "on";
-    const autoReplyScope = formData.get("autoReplyScope") === "selected" ? "selected" : "all";
-    const rawContactIds = String(formData.get("autoReplyContactIds") || "").trim();
-    const autoReplyContactIds = rawContactIds
-      ? rawContactIds.split(",").map((value) => Number(value.trim())).filter((id) => Number.isInteger(id) && id > 0)
-      : [];
+    // Contact authorization lives exclusively in the per-contact explicit opt-in.
+    const autoReplyScope = 'all';
+    const autoReplyContactIds: number[] = [];
 
     let userStyle = await prisma.userStyle.findFirst();
     if (!userStyle) {

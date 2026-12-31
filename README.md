@@ -67,9 +67,10 @@ Halaman pengaturan berlangganan WebSocket scope `connection` melalui tiket sesi 
 ## Auto Reply: default aman & kontrol kontak
 
 - Sakelar umum default **OFF** pada konfigurasi bawaan. File hilang/rusak atau nilai selain boolean `true` juga dianggap OFF; pengaktifan berikutnya harus eksplisit dari pengguna, bukan otomatis saat startup.
-- Header detail menyediakan switch **Auto Reply kontak** tanpa menambah baris header terpisah. Switch menyimpan `aiMode` (`manual` saat OFF, `auto_reply` saat ON), tanpa mengubah konfigurasi umum, relasi, atau memori. Perubahan dipush ke tab lain lewat WebSocket.
-- Sakelar umum adalah master: mode kontak ON tidak dapat melewati global OFF atau daftar target terpilih. Header menampilkan Global OFF/di luar target agar izin kontak tidak disalahartikan sebagai bot aktif.
-- Bot memeriksa ulang global, target, mode kontak, dan keberadaan pesan tepat sebelum mengirim draft yang sempat menunggu delay. Mematikan Auto Reply membatalkan balasan yang belum mulai dikirim; pesan yang sudah diserahkan ke WhatsApp tidak bisa ditarik kembali lewat switch.
+- Header detail menyediakan switch **Auto Reply kontak** tanpa menambah baris header terpisah. Switch menyimpan opt-in boolean eksplisit `autoReplyOptIn` dan `aiMode` (`manual` saat OFF, `auto_reply` saat ON), tanpa mengubah konfigurasi umum, relasi, atau memori. Perubahan dipush ke tab lain lewat WebSocket.
+- **General ON + kontak OFF = tidak membalas. General ON + kontak ON = membalas. General OFF = semuanya dijeda**, tetapi pilihan ON kontak dipertahankan. Semua kontak lama default opt-in false saat migrasi pertama; kontak baru/manual/sinkronisasi juga default false. Migrasi berikutnya tidak mereset pilihan eksplisit.
+- Pilihan target/daftar kontak lama di general dihapus dari UI dan tidak lagi memberi izin atau memblokir toggle kontak. Aktivasi per kontak hanya dari header; modal detail hanya mengatur relasi/memori.
+- Bot memeriksa ulang global, opt-in/mode kontak, dan keberadaan pesan tepat sebelum mengirim draft yang sempat menunggu delay. Mematikan Auto Reply membatalkan balasan yang belum mulai dikirim; pesan yang sudah diserahkan ke WhatsApp tidak bisa ditarik kembali lewat switch.
 - Halaman general memakai normalisasi fail-closed dan penyimpanan file atomik setelah profil berhasil disimpan. Mutasi pengaturan memerlukan sesi, dan endpoint internal switch kontak memerlukan shared key serta nilai boolean valid.
 
 ## Hapus chat & status WhatsApp

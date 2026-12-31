@@ -2,16 +2,18 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
+import { cookies } from 'next/headers';
+import { AUTH_COOKIE_NAME, isValidSession } from '@/lib/auth';
 
 export async function updateContactSettings(contactId: number, formData: FormData) {
-  const aiMode = formData.get("aiMode") as string;
+  if (!isValidSession((await cookies()).get(AUTH_COOKIE_NAME)?.value)) throw new Error('Unauthorized');
+  if (!Number.isSafeInteger(contactId) || contactId <= 0) throw new Error('Invalid contact');
   const relationship = formData.get("relationship") as string;
   const newMemory = formData.get("newMemory") as string;
 
   await prisma.contact.update({
     where: { id: contactId },
     data: {
-      aiMode,
       relationship,
     },
   });

@@ -59,9 +59,9 @@ export default function ContactListClient({ contacts }: { contacts: any[] }) {
           <div className="text-right hidden sm:block">
             <p className="text-xs font-medium text-slate-500 mb-1">AI Mode</p>
             <span className={`px-2 py-1 rounded text-xs font-semibold ${
-              contact.aiMode === 'auto_reply' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'
+              contact.autoReplyOptIn && contact.aiMode !== 'manual' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'
             }`}>
-              {contact.aiMode.replace('_', ' ').toUpperCase()}
+              {contact.autoReplyOptIn && contact.aiMode !== 'manual' ? 'AUTO REPLY' : 'OFF'}
             </span>
           </div>
           <div className="text-right">

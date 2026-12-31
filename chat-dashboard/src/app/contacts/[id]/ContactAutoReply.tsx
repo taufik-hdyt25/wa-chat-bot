@@ -6,14 +6,13 @@ import { toast } from 'sonner';
 import { Switch } from '@/components/ui/switch';
 import { setContactAutoReply } from './auto-reply-actions';
 
-export default function ContactAutoReply({ contactId, enabled, globalEnabled, allowed }: {
-  contactId: number; enabled: boolean; globalEnabled: boolean; allowed: boolean;
+export default function ContactAutoReply({ contactId, enabled, globalEnabled }: {
+  contactId: number; enabled: boolean; globalEnabled: boolean;
 }) {
   const [pending, startTransition] = useTransition();
   const router = useRouter();
-  const active = enabled && globalEnabled && allowed;
+  const active = enabled && globalEnabled;
   const hint = !globalEnabled ? 'Auto Reply umum OFF: bot tidak akan membalas otomatis.'
-    : !allowed ? 'Kontak ini tidak termasuk target Auto Reply umum.'
     : enabled ? 'Auto Reply aktif untuk kontak ini.' : 'Auto Reply kontak ini OFF.';
   return (
     <div className="flex min-h-6 min-w-0 items-center gap-1.5 text-[10px] leading-4 sm:text-[11px]" title={hint}>
@@ -29,7 +28,7 @@ export default function ContactAutoReply({ contactId, enabled, globalEnabled, al
           } catch { toast.error('Auto Reply belum tersimpan.'); }
         })} />
       <span className={`min-w-0 truncate ${active ? 'text-emerald-700' : 'text-slate-400'}`} aria-hidden="true">
-        {pending ? '…' : !globalEnabled ? <><span className="sm:hidden">G:OFF</span><span className="hidden sm:inline">Global OFF</span></> : !allowed ? <><span className="sm:hidden">OFF</span><span className="hidden sm:inline">Di luar target</span></> : active ? 'ON' : 'OFF'}
+        {pending ? '…' : !globalEnabled ? <><span className="sm:hidden">G:OFF</span><span className="hidden sm:inline">Global OFF</span></> : active ? 'ON' : 'OFF'}
       </span>
       <span id={`contact-auto-reply-hint-${contactId}`} className="sr-only">{hint}</span>
     </div>

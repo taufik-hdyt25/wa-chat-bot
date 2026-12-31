@@ -20,7 +20,8 @@ model Contact {
   name          String?
   profilePictureUrl String?
   relationship  String?
-  aiMode        String          @default("auto_reply") // manual, suggest_reply, auto_reply
+  aiMode        String          @default("manual") // explicit opt-in required
+  autoReplyOptIn Boolean        @default(false)
   waJid         String?
   unreadCount   Int             @default(0)
   waMarkedUnread Boolean        @default(false)
