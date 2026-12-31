@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { Server } from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
 
+export type ConnectionEvent = { type: 'connection'; connected: boolean; qr: string | null };
 export type MessageEvent = { type: 'message'; contactId: number; id: number; direction: string };
 type Client = WebSocket & { contactId: number; alive: boolean; connectedAt: number };
 
@@ -14,13 +15,13 @@ export function verifyTicket(ticket: string, secret: string, now = Date.now()): 
   try {
     const data = JSON.parse(Buffer.from(payload, 'base64url').toString());
     const seconds = Math.floor(now / 1000);
-    return ((Number.isSafeInteger(data.contactId) && data.contactId > 0) || (data.contactId === 0 && data.scope === 'inbox'))
+    return ((Number.isSafeInteger(data.contactId) && data.contactId > 0) || (data.contactId === 0 && data.scope === 'inbox') || (data.contactId === -1 && data.scope === 'connection'))
       && Number.isSafeInteger(data.exp) && data.exp > seconds && data.exp <= seconds + 60
       ? data.contactId : null;
   } catch { return null; }
 }
 
-export function attachRealtime(server: Server, secret: string) {
+export function attachRealtime(server: Server, secret: string, getConnection?: () => Omit<ConnectionEvent, 'type'>) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 1024,
     handleProtocols: protocols => protocols.has('wa-contact-v1') ? 'wa-contact-v1' : false });
 
@@ -44,6 +45,7 @@ export function attachRealtime(server: Server, secret: string) {
       client.on('pong', () => { client.alive = true; });
       client.on('message', () => client.close(1008, 'Read-only connection'));
       client.send(JSON.stringify({ type: 'ready' }));
+      if (contactId === -1 && getConnection) client.send(JSON.stringify({ type: 'connection', ...getConnection() }));
     });
   });
 
@@ -59,11 +61,13 @@ export function attachRealtime(server: Server, secret: string) {
   wss.on('close', () => clearInterval(heartbeat));
 
   return {
-    publish(event: MessageEvent | { type: 'chat'; contactId: number } | { type: 'reset' }) {
+    publish(event: MessageEvent | ConnectionEvent | { type: 'chat'; contactId: number } | { type: 'reset' }) {
       const payload = JSON.stringify(event);
       for (const ws of wss.clients) {
         const client = ws as Client;
-        if (client.readyState === WebSocket.OPEN && (event.type === 'reset' || client.contactId === 0 || client.contactId === event.contactId)) {
+        const matches = event.type === 'connection' ? client.contactId === -1
+          : client.contactId !== -1 && (event.type === 'reset' || client.contactId === 0 || client.contactId === event.contactId);
+        if (client.readyState === WebSocket.OPEN && matches) {
           if (client.bufferedAmount > 65536) client.terminate();
           else client.send(payload);
         }

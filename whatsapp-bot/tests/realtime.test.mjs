@@ -21,9 +21,9 @@ test('tickets require valid signature, scope and short expiry', () => {
   assert.equal(verifyTicket(ticket(), ''), null);
 });
 
-async function fixture(t) {
+async function fixture(t, getConnection) {
   const server = createServer();
-  const realtime = attachRealtime(server, secret);
+  const realtime = attachRealtime(server, secret, getConnection);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const host = `127.0.0.1:${server.address().port}`;
   t.after(async () => { realtime.close(); await new Promise(resolve => server.close(resolve)); });

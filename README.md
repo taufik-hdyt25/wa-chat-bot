@@ -56,6 +56,10 @@ Di Dashboard ini Anda bisa:
 
 ---
 
+## Status koneksi realtime
+
+Halaman pengaturan berlangganan WebSocket scope `connection` melalui tiket sesi 60 detik. Server langsung mengirim snapshot terbaru saat handshake, lalu push perubahan connect/disconnect/QR dari event Baileys. Tidak ada GET `/api/status` berkala atau fallback polling. Reconnect memakai exponential backoff, mengambil tiket baru dan snapshot ulang; status lama/QR dibersihkan jika transport terputus. QR hanya dikirim ke subscriber scope koneksi, bukan inbox/kontak. Endpoint GET status tetap tersedia untuk health check/manual, bukan timer UI.
+
 ## Auto Reply: default aman & kontrol kontak
 
 - Sakelar umum default **OFF** pada konfigurasi bawaan. File hilang/rusak atau nilai selain boolean `true` juga dianggap OFF; pengaktifan berikutnya harus eksplisit dari pengguna, bukan otomatis saat startup.

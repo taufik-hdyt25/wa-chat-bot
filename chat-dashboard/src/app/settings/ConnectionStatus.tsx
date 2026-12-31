@@ -1,38 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useConnectionStatus } from './useConnectionStatus';
+import { useState } from "react";
 import QRCode from "react-qr-code";
 import { toast } from "sonner";
 
 export default function ConnectionStatus() {
-  const [status, setStatus] = useState<{ connected: boolean; qr: string | null } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { status, error } = useConnectionStatus();
   const [showQR, setShowQR] = useState(false);
 
-  useEffect(() => {
-    const fetchStatus = async () => {
-      try {
-        const res = await fetch("/api/status");
-        if (res.ok) {
-          const data = await res.json();
-          setStatus(data);
-          setError(null);
-          // Auto hide QR if connected
-          if (data.connected) {
-            setShowQR(false);
-          }
-        } else {
-          setError("Failed to fetch status");
-        }
-      } catch {
-        setError("Bot offline");
-      }
-    };
-
-    fetchStatus();
-    const interval = setInterval(fetchStatus, 3000);
-    return () => clearInterval(interval);
-  }, []);
 
   return (
     <div className="bg-slate-50 shadow-sm rounded-sm border border-slate-200 p-8 shadow-xl mb-10">
@@ -40,8 +16,8 @@ export default function ConnectionStatus() {
       
       {error ? (
         <div className="text-red-600 bg-red-400/10 p-4 rounded-sm">
-          <p className="font-medium">Bot backend is offline</p>
-          <p className="text-sm mt-1">Please start the bot backend by running `npm run dev` in the whatsapp-bot folder.</p>
+          <p className="font-medium">Status realtime belum tersedia</p>
+          <p className="text-sm mt-1">{error}</p>
         </div>
       ) : status ? (
         <div className="flex flex-col items-center sm:items-start">
@@ -62,7 +38,8 @@ export default function ConnectionStatus() {
                 onClick={async () => {
                   const toastId = toast.loading("Disconnecting from WhatsApp...");
                   try {
-                    await fetch("/api/restart", { method: "POST" });
+                    const response = await fetch("/api/restart", { method: "POST" });
+                    if (!response.ok) throw new Error('Restart failed');
                     toast.success("Disconnected successfully!", { id: toastId });
                     setShowQR(true);
                   } catch {
@@ -116,7 +93,8 @@ export default function ConnectionStatus() {
                   onClick={async () => {
                     const toastId = toast.loading("Restarting connection...");
                     try {
-                      await fetch("/api/restart", { method: "POST" });
+                      const response = await fetch("/api/restart", { method: "POST" });
+                      if (!response.ok) throw new Error('Restart failed');
                       toast.success("Bot restarted!", { id: toastId });
                       setShowQR(true);
                     } catch {

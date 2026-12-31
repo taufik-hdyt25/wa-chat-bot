@@ -77,6 +77,7 @@ async function createWhatsAppConnection() {
   globalSock = null;
   isConnected = false;
   syncContactsNow = null;
+  realtime.publish({ type: 'connection', connected: false, qr: currentQR });
   previousSocket?.end(new Error("Replacing previous socket"));
 
   const { state, saveCreds } = await useMultiFileAuthState("auth_info_baileys");
@@ -102,10 +103,13 @@ async function createWhatsAppConnection() {
     if (qr) {
       qrcode.generate(qr, { small: true });
       currentQR = qr;
+      realtime.publish({ type: 'connection', connected: false, qr });
     }
 
     if (connection === "close") {
       isConnected = false;
+      currentQR = null;
+      realtime.publish({ type: 'connection', connected: false, qr: null });
       const disconnectCode = (lastDisconnect?.error as Boom)?.output?.statusCode;
       const shouldReconnect = disconnectCode !== DisconnectReason.loggedOut
         && disconnectCode !== DisconnectReason.connectionReplaced;
@@ -153,6 +157,7 @@ async function createWhatsAppConnection() {
       reconnectTimer = null;
       isConnected = true;
       currentQR = null;
+      realtime.publish({ type: 'connection', connected: true, qr: null });
       console.log("opened connection; requesting WhatsApp contact sync...");
       try {
         await syncContactsNow?.();
@@ -643,6 +648,7 @@ const PORT = process.env.API_PORT || 3001;
 const server = app.listen(PORT, () => {
   console.log(`Bot API is running on port ${PORT}`);
 });
-const realtime = attachRealtime(server, process.env.REALTIME_SECRET || '');
+const realtime = attachRealtime(server, process.env.REALTIME_SECRET || '',
+  () => ({ connected: isConnected, qr: currentQR }));
 
 connectToWhatsApp();
