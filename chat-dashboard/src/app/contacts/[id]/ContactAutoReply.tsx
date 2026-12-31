@@ -25,7 +25,7 @@ export default function ContactAutoReply({ contactId, enabled, globalEnabled, al
           try {
             const result = await setContactAutoReply(contactId, value);
             if (result.error) toast.error(result.error);
-            else { toast.success(value ? 'Auto Reply kontak diizinkan. Sakelar umum tetap berlaku.' : 'Auto Reply kontak dimatikan.'); router.refresh(); }
+            else router.refresh();
           } catch { toast.error('Auto Reply belum tersimpan.'); }
         })} />
       <span className={`min-w-0 truncate ${active ? 'text-emerald-700' : 'text-slate-400'}`} aria-hidden="true">
