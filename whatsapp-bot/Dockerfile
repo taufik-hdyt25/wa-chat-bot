@@ -26,4 +26,4 @@ COPY --from=build --chown=node:node /app/package.json ./package.json
 
 USER node
 EXPOSE 3001
-CMD ["node", "dist/index.js"]
+CMD ["sh", "-c", "node dist/migrate-message-state.js && exec node dist/index.js"]

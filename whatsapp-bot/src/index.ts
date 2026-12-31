@@ -16,40 +16,21 @@ import fs from "node:fs";
 import { withSendTimeout } from "./send-timeout.js";
 import { attachRealtime } from "./realtime.js";
 import { resolveContactJid, contactStorageKey } from "./contact-address.js";
+import { WhatsAppMessageState } from './message-state.js';
+import { registerChatActions } from './chat-actions.js';
 
 dotenv.config();
 
 const prisma = new PrismaClient();
+const messageState = new WhatsAppMessageState(prisma, event => realtime.publish(event));
 
 let currentQR: string | null = null;
 let isConnected = false;
 let globalSock: any = null;
 let syncContactsNow: (() => Promise<void>) | null = null;
-let historyResetInProgress: Promise<void> | null = null;
 
 let reconnectTimer: NodeJS.Timeout | null = null;
 let connecting = false;
-
-async function clearConversationHistory(trigger: "connect" | "disconnect") {
-  if (historyResetInProgress) return historyResetInProgress;
-
-  historyResetInProgress = prisma.$transaction([
-    prisma.aIDraft.deleteMany(),
-    prisma.message.deleteMany(),
-    prisma.memory.deleteMany(),
-    prisma.conversation.deleteMany(),
-  ]).then(() => {
-    realtime.publish({ type: 'reset' });
-    console.log(`[History] Riwayat conversation dihapus saat WhatsApp ${trigger}.`);
-  }).catch((error) => {
-    console.error(`[History] Gagal menghapus riwayat saat WhatsApp ${trigger}:`, error);
-    throw error;
-  }).finally(() => {
-    historyResetInProgress = null;
-  });
-
-  return historyResetInProgress;
-}
 
 async function resolveWaVersion(): Promise<[number, number, number] | undefined> {
   try {
@@ -108,6 +89,7 @@ async function createWhatsAppConnection() {
   });
   
   globalSock = sock;
+  messageState.bind(sock, () => globalSock === sock);
 
   sock.ev.on("creds.update", saveCreds);
 
@@ -123,7 +105,6 @@ async function createWhatsAppConnection() {
 
     if (connection === "close") {
       isConnected = false;
-      await clearConversationHistory("disconnect");
       const disconnectCode = (lastDisconnect?.error as Boom)?.output?.statusCode;
       const shouldReconnect = disconnectCode !== DisconnectReason.loggedOut
         && disconnectCode !== DisconnectReason.connectionReplaced;
@@ -171,7 +152,6 @@ async function createWhatsAppConnection() {
       reconnectTimer = null;
       isConnected = true;
       currentQR = null;
-      await clearConversationHistory("connect");
       console.log("opened connection; requesting WhatsApp contact sync...");
       try {
         await syncContactsNow?.();
@@ -229,32 +209,19 @@ async function createWhatsAppConnection() {
           }
 
           try {
+            phoneNumber = contactStorageKey(resolvedRemoteJid);
             const pushName = msg.pushName || null;
 
             let contact = await prisma.contact.findUnique({ where: { phoneNumber } });
 
-            // LOGIKA AUTO-MERGE LID -> HP
-            // Jika pesan datang dari LID (panjang karakter > 14) dan kontaknya belum ada di DB
-            if (!contact && phoneNumber.length > 14 && pushName && !isFromMe) {
-              const existingHPContact = await prisma.contact.findFirst({
-                where: { 
-                  name: pushName,
-                  // Asumsi nomor HP asli diawali dengan 62 atau minimal lebih pendek dari LID
-                  phoneNumber: { not: { startsWith: '24' } } 
-                }
-              });
-
-              if (existingHPContact) {
-                console.log(`[AUTO-MERGE] Menggabungkan pesan LID ${phoneNumber} ke kontak HP ${existingHPContact.phoneNumber} (${pushName})`);
-                contact = existingHPContact;
-              }
-            }
-
             // Jika masih belum ada, buat baru
             if (!contact) {
-              contact = await prisma.contact.create({
-                data: {
+              contact = await prisma.contact.upsert({
+                where: { phoneNumber },
+                update: { waJid: resolvedRemoteJid, ...(!isFromMe && pushName ? { name: pushName } : {}) },
+                create: {
                   phoneNumber,
+                  waJid: resolvedRemoteJid,
                   name: !isFromMe ? pushName : null
                 }
               });
@@ -268,6 +235,7 @@ async function createWhatsAppConnection() {
               }
             }
 
+            contact = await prisma.contact.update({ where: { id: contact.id }, data: { waJid: resolvedRemoteJid } });
             // Ambil dan update foto profil secara background agar tidak memblokir antrean pesan
             sock.profilePictureUrl(msg.key.remoteJid!, 'image').then(async (url) => {
               if (url && url !== contact.profilePictureUrl) {
@@ -280,12 +248,20 @@ async function createWhatsAppConnection() {
               // Abaikan jika kontak menyembunyikan foto profilnya
             });
 
-            // 2. Simpan Pesan ke Database
+            // Deduplicate reconnect/device echoes using the real WhatsApp message key.
+            if (msg.key.id && await prisma.message.findUnique({ where: {
+              contactId_waMessageId_direction: { contactId: contact.id, waMessageId: msg.key.id, direction: isFromMe ? 'outgoing' : 'incoming' },
+            } })) continue;
             const savedMessage = await prisma.message.create({
               data: {
                 contactId: contact.id,
                 direction: isFromMe ? "outgoing" : "incoming",
                 message: messageText,
+                waMessageId: msg.key.id || null,
+                waJid: remoteJid,
+                waParticipant: msg.key.participant || null,
+                waStatus: typeof msg.status === 'number' ? msg.status : null,
+                isRead: isFromMe || (typeof msg.status === 'number' && msg.status >= 4),
               },
             });
 
@@ -360,7 +336,7 @@ async function createWhatsAppConnection() {
                       await new Promise((r) => setTimeout(r, remainingDelayMs));
                     }
 
-                    await sock.sendMessage(resolvedRemoteJid, { text: draft });
+                    const sentReply = await sock.sendMessage(resolvedRemoteJid, { text: draft });
 
                     if (shouldSimulateTyping) {
                       try {
@@ -369,13 +345,7 @@ async function createWhatsAppConnection() {
                     }
                     
                     // Simpan pesan TH Bot ke database agar muncul di history
-                    const replyMessage = await prisma.message.create({
-                      data: {
-                        contactId: contact.id,
-                        direction: "outgoing",
-                        message: draft,
-                      },
-                    });
+                    const replyMessage = await messageState.saveOutgoing(contact.id, draft, sentReply, resolvedRemoteJid);
                     realtime.publish({ type: 'message', contactId: contact.id, id: replyMessage.id, direction: 'outgoing' });
                   }
                 } else {
@@ -459,6 +429,8 @@ const app = express();
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
+registerChatActions(app, prisma, () => isConnected ? globalSock : null,
+  event => realtime.publish(event), process.env.REALTIME_SECRET || '');
 
 app.post('/broadcast', async (req, res) => {
   try {
@@ -501,28 +473,24 @@ app.post('/broadcast', async (req, res) => {
         break;
       }
       try {
-        const remoteJid = resolveContactJid(contact.phoneNumber);
+        const remoteJid = resolveContactJid(contact.waJid || contact.phoneNumber);
+        let sentMessage;
         if (media && media.data) {
           const buffer = Buffer.from(media.data, 'base64');
           if (media.mimetype.startsWith('image/')) {
-            await withSendTimeout(sendingSocket.sendMessage(remoteJid, { image: buffer, caption: message || "" }));
+            sentMessage = await withSendTimeout(sendingSocket.sendMessage(remoteJid, { image: buffer, caption: message || "" }));
           } else if (media.mimetype.startsWith('video/')) {
-            await withSendTimeout(sendingSocket.sendMessage(remoteJid, { video: buffer, caption: message || "" }));
+            sentMessage = await withSendTimeout(sendingSocket.sendMessage(remoteJid, { video: buffer, caption: message || "" }));
           } else {
-            await withSendTimeout(sendingSocket.sendMessage(remoteJid, { document: buffer, mimetype: media.mimetype, fileName: media.fileName, caption: message || "" }));
+            sentMessage = await withSendTimeout(sendingSocket.sendMessage(remoteJid, { document: buffer, mimetype: media.mimetype, fileName: media.fileName, caption: message || "" }));
           }
         } else {
-          await withSendTimeout(sendingSocket.sendMessage(remoteJid, { text: message }));
+          sentMessage = await withSendTimeout(sendingSocket.sendMessage(remoteJid, { text: message }));
         }
         
         // Simpan pesan ke history
-        const broadcastMessage = await prisma.message.create({
-          data: {
-            contactId: contact.id,
-            direction: "outgoing",
-            message: message ? message : `[Media sent: ${media.fileName || 'file'}]`,
-          }
-        });
+        const broadcastMessage = await messageState.saveOutgoing(contact.id,
+          message || `[Media sent: ${media.fileName || 'file'}]`, sentMessage, remoteJid);
         realtime.publish({ type: 'message', contactId: contact.id, id: broadcastMessage.id, direction: 'outgoing' });
         sentCount++;
         // Delay sedikit agar tidak di-banned spam oleh WhatsApp

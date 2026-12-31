@@ -21,6 +21,9 @@ model Contact {
   profilePictureUrl String?
   relationship  String?
   aiMode        String          @default("auto_reply") // manual, suggest_reply, auto_reply
+  waJid         String?
+  unreadCount   Int             @default(0)
+  waMarkedUnread Boolean        @default(false)
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
 
@@ -37,6 +40,13 @@ model Message {
   direction  String   // incoming, outgoing
   message    String
   timestamp  DateTime @default(now())
+  waMessageId String?
+  waJid       String?
+  waParticipant String?
+  waStatus    Int?
+  isRead      Boolean @default(false)
+
+  @@unique([contactId, waMessageId, direction])
 
   drafts     AIDraft[]
 }

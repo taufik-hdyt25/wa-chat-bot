@@ -56,6 +56,16 @@ Di Dashboard ini Anda bisa:
 
 ---
 
+## Hapus chat & status WhatsApp
+
+- Ikon hapus di home meminta konfirmasi, lalu menghapus pesan, draft terkait, dan ringkasan percakapan lokal secara transaksional. Kontak, pengaturan AI, memori AI, dan pesan di WhatsApp tidak dihapus. Chat muncul kembali saat ada pesan baru. Semua tab mendapat event WS `chat`.
+- Pesan menyimpan ID WhatsApp, JID, participant, dan status receipt asli. Ikon: jam = menunggu, satu centang = server ACK, dua abu-abu = delivery ACK, dua biru = read/played receipt. Pesan lama tanpa ID/status menampilkan status tidak diketahui, bukan centang biru buatan. Status tidak turun akibat receipt terlambat; receipt satu anggota grup tidak dianggap seluruh grup sudah membaca.
+- Badge belum dibaca mengikuti snapshot/delta `chats` WhatsApp, termasuk mark-unread dan membaca dari perangkat lain. Saat detail benar-benar terlihat (bukan prefetch/tab tersembunyi), dashboard meminta bot mengirim `readMessages` dan `chatModify(markRead)`. Baileys menghormati privasi receipt (`read`/`read-self`). Kegagalan/offline tidak dianggap sudah dibaca; pesan baru yang datang selama proses baca tetap belum dibaca.
+- Endpoint internal chat memerlukan shared key dan tidak diproxy ke internet. Route baca di dashboard memerlukan sesi serta Origin sama. Receipt lama tidak direkonstruksi dan jumlah unread awal bergantung data sinkronisasi WhatsApp yang tersedia.
+- Riwayat tidak lagi dihapus otomatis saat WhatsApp connect/disconnect; penghapusan hanya melalui aksi eksplisit pengguna.
+- Skema di kedua service ditambah secara kompatibel. Bot menjalankan `dist/migrate-message-state.js` sebelum startup: migrasi additive/idempoten, tanpa drop tabel. Backup database dengan SQLite backup API sebelum deployment pertama yang mengubah skema. Jalankan migrasi satu kali menggunakan image bot baru **sebelum** mengganti dashboard lama, lalu recreate service dan verifikasi.
+- Tes integrasi backend memakai database SQLite sementara dan socket tiruan, tidak mengirim pesan ke nomor sungguhan. Receipt nyata tetap bergantung WhatsApp dan setelan penerima.
+
 ## Home chat & composer
 
 - Header aplikasi memakai satu komponen `src/components/AppHeader.tsx` di home, kontak, detail chat, broadcast, logs, dan pengaturan. Tinggi 72px, warna, padding, avatar, tombol ikon, serta menu navigasi sama; aksi khusus halaman berada di konten, sedangkan pengaturan kontak tetap di header detail. Menu tiga titik menyediakan navigasi, penanda halaman aktif, dan logout dengan dukungan keyboard.

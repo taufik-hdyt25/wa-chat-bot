@@ -59,7 +59,7 @@ export function attachRealtime(server: Server, secret: string) {
   wss.on('close', () => clearInterval(heartbeat));
 
   return {
-    publish(event: MessageEvent | { type: 'reset' }) {
+    publish(event: MessageEvent | { type: 'chat'; contactId: number } | { type: 'reset' }) {
       const payload = JSON.stringify(event);
       for (const ws of wss.clients) {
         const client = ws as Client;

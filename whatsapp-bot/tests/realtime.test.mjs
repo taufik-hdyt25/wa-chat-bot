@@ -51,6 +51,11 @@ test('push is contact-scoped; reset reaches all connected contacts', async t => 
   assert.equal(JSON.parse((await inboxEvent)[0].toString()).contactId, 66);
   await new Promise(resolve => setTimeout(resolve, 30));
   assert.equal(otherMessages.length, 0);
+  const changed = once(a, 'message');
+  const changedInbox = once(inbox, 'message');
+  realtime.publish({ type: 'chat', contactId: 66 });
+  assert.deepEqual(JSON.parse((await changed)[0].toString()), { type: 'chat', contactId: 66 });
+  assert.equal(JSON.parse((await changedInbox)[0].toString()).type, 'chat');
   const resetA = once(a, 'message');
   const resetB = once(b, 'message');
   realtime.publish({ type: 'reset' });

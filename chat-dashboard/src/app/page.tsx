@@ -20,7 +20,7 @@ export default async function Home() {
   const active = latest.length ? await prisma.contact.findMany({
     where: { id: { in: latest.map(row => row.contactId) } },
     select: {
-      id: true, name: true, phoneNumber: true, profilePictureUrl: true,
+      id: true, name: true, phoneNumber: true, profilePictureUrl: true, unreadCount: true, waMarkedUnread: true,
       messages: { orderBy: [{ timestamp: 'desc' }, { id: 'desc' }], take: 1 },
     },
   }) : [];
@@ -32,7 +32,8 @@ export default async function Home() {
       id: contact.id, name: contact.name, phoneNumber: contact.phoneNumber,
       profilePictureUrl: contact.profilePictureUrl,
       preview: message.message.slice(0, 180), direction: message.direction,
-      timestamp: message.timestamp.toISOString(),
+      timestamp: message.timestamp.toISOString(), waStatus: message.waStatus,
+      unreadCount: contact.unreadCount, markedUnread: contact.waMarkedUnread,
     }] : [];
   });
 

@@ -48,7 +48,7 @@ export default function AutoRefresh({ contactId }: { contactId: number }) {
               attempts = 0;
               // Reconcile messages received while disconnected or during the initial handshake.
               refresh();
-            } else if (event.type === 'reset' || (event.type === 'message' && (contactId === 0 || event.contactId === contactId))) {
+            } else if (event.type === 'reset' || ((event.type === 'message' || event.type === 'chat') && (contactId === 0 || event.contactId === contactId))) {
               if (event.type === 'message' && event.direction === 'incoming') {
                 toast.info('Pesan baru diterima!');
                 if ('Notification' in window && Notification.permission === 'granted') {

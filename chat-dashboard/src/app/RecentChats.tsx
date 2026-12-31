@@ -2,11 +2,14 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Search, MessageCircle, ArrowUpRight } from 'lucide-react';
+import { Search, MessageCircle } from 'lucide-react';
+import MessageStatus from '@/components/MessageStatus';
+import DeleteChatButton from './DeleteChatButton';
 
 export type RecentChat = {
   id: number; name: string | null; phoneNumber: string; profilePictureUrl: string | null;
-  preview: string; direction: string; timestamp: string;
+  preview: string; direction: string; timestamp: string; waStatus: number | null;
+  unreadCount: number; markedUnread: boolean;
 };
 
 export default function RecentChats({ chats }: { chats: RecentChat[] }) {
@@ -30,23 +33,25 @@ export default function RecentChats({ chats }: { chats: RecentChat[] }) {
       ) : (
         <ul className="divide-y divide-slate-100">
           {filtered.map(chat => (
-            <li key={chat.id}>
-              <Link href={`/contacts/${chat.id}`} data-chat-id={chat.id} className="flex min-w-0 items-center gap-3 px-4 py-4 transition hover:bg-emerald-50/60 focus-visible:bg-emerald-50 sm:gap-4 sm:px-5">
+            <li key={chat.id} data-chat-id={chat.id} className="flex min-w-0 items-center">
+              <Link href={`/contacts/${chat.id}`} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-4 transition hover:bg-emerald-50/60 focus-visible:bg-emerald-50 sm:gap-4 sm:px-5">
                 {chat.profilePictureUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={chat.profilePictureUrl} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" />
                 ) : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-lg font-bold text-emerald-800">{(chat.name || chat.phoneNumber).charAt(0).toUpperCase()}</span>}
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-3">
-                    <h2 className="truncate text-sm font-bold text-slate-900 sm:text-base">{chat.name || chat.phoneNumber}</h2>
+                    <h2 className={`truncate text-sm sm:text-base ${chat.unreadCount > 0 || chat.markedUnread ? 'font-extrabold text-slate-950' : 'font-bold text-slate-900'}`}>{chat.name || chat.phoneNumber}</h2>
                     <time dateTime={chat.timestamp} className="shrink-0 text-[10px] text-slate-400 sm:text-xs">{new Date(chat.timestamp).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</time>
                   </div>
                   <div className="mt-1 flex min-w-0 items-center gap-1 text-sm text-slate-500">
-                    {chat.direction === 'outgoing' && <ArrowUpRight className="h-4 w-4 shrink-0 text-slate-400" aria-label="Pesan keluar" />}
-                    <p className="truncate">{chat.direction === 'outgoing' ? 'Anda: ' : ''}{chat.preview}</p>
+                    {chat.direction === 'outgoing' && <MessageStatus status={chat.waStatus} />}
+                    <p className="min-w-0 flex-1 truncate">{chat.direction === 'outgoing' ? 'Anda: ' : ''}{chat.preview}</p>
+                    {(chat.unreadCount > 0 || chat.markedUnread) && <span aria-label={chat.unreadCount > 0 ? `${chat.unreadCount} pesan belum dibaca` : 'Ditandai belum dibaca di WhatsApp'} className="ml-1 flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500 px-1 text-[10px] font-bold text-white">{chat.unreadCount > 0 ? chat.unreadCount > 99 ? '99+' : chat.unreadCount : <span aria-hidden="true">•</span>}</span>}
                   </div>
                 </div>
               </Link>
+              <DeleteChatButton contactId={chat.id} name={chat.name || chat.phoneNumber} />
             </li>
           ))}
         </ul>

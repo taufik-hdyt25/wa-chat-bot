@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import AppHeader from '@/components/AppHeader';
+import MessageStatus from '@/components/MessageStatus';
+import MarkChatRead from './MarkChatRead';
 import EditSettingsModal from "./EditSettingsModal";
 import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -102,11 +104,14 @@ export default async function ContactDetail({ params }: { params: Promise<{ id: 
     notFound();
   }
 
-  // Actions moved outside to prevent 409 action signature mismatch errors
+  const latestUnread = contact.messages.filter(message => message.direction === 'incoming' && !message.isRead && message.waMessageId).at(-1);
+  const unreadKey = contact.unreadCount > 0 || contact.waMarkedUnread || latestUnread
+    ? `${contact.id}:${latestUnread?.id || 0}:${contact.unreadCount}:${contact.waMarkedUnread}` : null;
 
   return (
     <div className="min-h-screen bg-[#f3f5f2] text-slate-700 font-sans flex flex-col">
       <AutoRefresh contactId={contact.id} />
+      <MarkChatRead contactId={contact.id} unreadKey={unreadKey} />
       {/* Header */}
       <AppHeader title={contact.name || contact.phoneNumber} heading backHref="/"
         avatar={contact.profilePictureUrl ? (
@@ -179,8 +184,9 @@ export default async function ContactDetail({ params }: { params: Promise<{ id: 
                       </form>
                     </div>
                   </div>
-                  <span className="text-[11px] text-slate-500 mt-1 px-1">
+                  <span className="text-[11px] text-slate-500 mt-1 px-1 inline-flex items-center gap-1.5">
                     {msg.timestamp.toLocaleString('id-ID', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}
+                    {isMe && <MessageStatus status={msg.waStatus} />}
                   </span>
                 </div>
               );
