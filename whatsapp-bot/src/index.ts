@@ -15,6 +15,7 @@ import cors from "cors";
 import fs from "node:fs";
 import { withSendTimeout } from "./send-timeout.js";
 import { attachRealtime } from "./realtime.js";
+import { resolveContactJid, contactStorageKey } from "./contact-address.js";
 
 dotenv.config();
 
@@ -398,14 +399,14 @@ async function createWhatsAppConnection() {
     let syncedCount = 0;
 
     for (const contact of contacts) {
-      const rawPhoneNumber = contact.phoneNumber || (contact.id?.endsWith('@s.whatsapp.net') ? contact.id.split('@')[0] : null);
+      const rawPhoneNumber = contact.phoneNumber || (contact.id?.endsWith('@s.whatsapp.net') ? contact.id : null);
       if (!rawPhoneNumber) continue;
 
-      const phoneNumber = rawPhoneNumber.split(':')[0];
       const name = contact.name || contact.notify || contact.verifiedName || null;
       const profilePictureUrl = contact.imgUrl && contact.imgUrl !== 'changed' ? contact.imgUrl : undefined;
 
       try {
+        const phoneNumber = contactStorageKey(rawPhoneNumber);
         await prisma.contact.upsert({
           where: { phoneNumber },
           update: {
@@ -420,7 +421,7 @@ async function createWhatsAppConnection() {
         });
         syncedCount++;
       } catch (error) {
-        console.warn(`[Contact sync] Gagal menyimpan ${phoneNumber}:`, error);
+        console.warn('[Contact sync] Gagal memvalidasi atau menyimpan kontak:', error);
       }
     }
 
@@ -499,9 +500,8 @@ app.post('/broadcast', async (req, res) => {
         failedCount += targetContacts.length - sentCount - failedCount;
         break;
       }
-      const isGroup = contact.phoneNumber.includes('-') || contact.phoneNumber.length > 15;
-      const remoteJid = isGroup ? `${contact.phoneNumber}@g.us` : `${contact.phoneNumber}@s.whatsapp.net`;
       try {
+        const remoteJid = resolveContactJid(contact.phoneNumber);
         if (media && media.data) {
           const buffer = Buffer.from(media.data, 'base64');
           if (media.mimetype.startsWith('image/')) {
@@ -529,7 +529,7 @@ app.post('/broadcast', async (req, res) => {
         await new Promise(r => setTimeout(r, 1000));
       } catch (e) {
         failedCount++;
-        console.error(`Failed to broadcast to ${contact.phoneNumber}:`, e);
+        console.error(`Failed to broadcast to contact ID ${contact.id}:`, e);
       }
     }
 

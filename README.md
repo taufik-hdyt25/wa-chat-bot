@@ -56,6 +56,10 @@ Di Dashboard ini Anda bisa:
 
 ---
 
+## Normalisasi alamat kontak
+
+Pengiriman memakai normalizer yang sama untuk nomor bare dan JID personal lengkap, termasuk device suffix. JID `@s.whatsapp.net` tidak boleh diklasifikasikan sebagai grup berdasarkan panjang string atau diberi suffix kedua. JID grup/LID eksplisit dipertahankan; alamat rusak/ambigu ditolak sebelum dikirim. Sinkronisasi menyimpan JID personal sebagai nomor canonical untuk mencegah duplikasi baru. Record lama yang masih menyimpan JID lengkap tetap bisa dipakai tanpa mengubah ID/riwayat kontak.
+
 ## Realtime contact detail (WebSocket)
 
 - Halaman contact detail tidak lagi polling `latest-message`. Setelah pesan masuk, auto-reply, atau broadcast tersimpan, bot push event metadata per kontak melalui `/ws/contacts`.
