@@ -58,6 +58,7 @@ export default function ChatTimeline({ contactId, initialPage, deleteMessageActi
 
   const loadOlder = useCallback(async () => {
     if (loadingRef.current || !cursorRef.current) return;
+    userIntent.current = false;
     loadingRef.current = true;
     setLoading(true); setFailure(false);
     const controller = new AbortController(); request.current = controller;
