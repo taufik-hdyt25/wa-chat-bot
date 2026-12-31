@@ -11,6 +11,10 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 export const metadata: Metadata = {
   title: "TH Bot | WhatsApp AI",
   description: "TH Bot autonomous WhatsApp AI dashboard",
+  icons: {
+    icon: { url: '/favicon.ico?v=th-bot-green-1', sizes: 'any' },
+    apple: { url: '/logo.png?v=th-bot-green-1', sizes: '256x256', type: 'image/png' },
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

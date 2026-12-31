@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Lock, Mail, Eye, EyeOff, MessageSquareCode, ArrowRight, ShieldCheck } from 'lucide-react';
+import BrandLogo from '@/components/BrandLogo';
+import { Lock, Mail, Eye, EyeOff, ArrowRight, ShieldCheck } from 'lucide-react';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -49,11 +50,9 @@ export default function LoginPage() {
         
         {/* Brand Header */}
         <div className="flex flex-col items-center text-center space-y-2 mb-8">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center text-white shadow-lg shadow-emerald-600/30 ring-4 ring-emerald-50 mb-1">
-            <MessageSquareCode className="w-7 h-7" />
-          </div>
+          <div className="mb-1 overflow-hidden rounded-2xl shadow-lg ring-4 ring-emerald-50"><BrandLogo size={72} priority /></div>
           <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-            WA Bot Dashboard
+            TH Bot Dashboard
           </h1>
           <p className="text-xs text-slate-500 font-medium">
             Masuk untuk memantau percakapan WhatsApp dan mengatur TH Bot
