@@ -13,7 +13,7 @@ export default function ChatInput({ contactId, sendMessageAction }: {
     mediaData?: string;
     mediaMimeType?: string;
     mediaFileName?: string;
-  }) => Promise<void>;
+  }) => Promise<{ error?: string; success?: boolean }>;
 }) {
   const [message, setMessage] = useState("");
   const [isSending, setIsSending] = useState(false);
@@ -26,29 +26,33 @@ export default function ChatInput({ contactId, sendMessageAction }: {
 
     setIsSending(true);
     
-    let mediaData, mediaMimeType, mediaFileName;
-
-    if (selectedFile) {
-      const buffer = await selectedFile.arrayBuffer();
-      let binary = '';
-      const bytes = new Uint8Array(buffer);
-      const len = bytes.byteLength;
-      for (let i = 0; i < len; i++) {
-        binary += String.fromCharCode(bytes[i]);
-      }
-      mediaData = window.btoa(binary);
-      mediaMimeType = selectedFile.type;
-      mediaFileName = selectedFile.name;
-    }
-
     try {
-      await sendMessageAction({
+      let mediaData, mediaMimeType, mediaFileName;
+
+      if (selectedFile) {
+        const buffer = await selectedFile.arrayBuffer();
+        let binary = '';
+        const bytes = new Uint8Array(buffer);
+        const len = bytes.byteLength;
+        for (let i = 0; i < len; i++) {
+          binary += String.fromCharCode(bytes[i]);
+        }
+        mediaData = window.btoa(binary);
+        mediaMimeType = selectedFile.type;
+        mediaFileName = selectedFile.name;
+      }
+
+      const result = await sendMessageAction({
         message,
         contactId,
         mediaData,
         mediaMimeType,
         mediaFileName
       });
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
       setMessage("");
       setSelectedFile(null);
       toast.success("Message sent successfully!");

@@ -40,8 +40,12 @@ async function sendMessage(payloadReq: {
   const mediaMimeType = payloadReq.mediaMimeType || null;
   const mediaFileName = payloadReq.mediaFileName || null;
 
+  if (!Number.isSafeInteger(cId) || cId <= 0 || typeof msgText !== "string" || (!msgText.trim() && !mediaData)) {
+    return { error: "Pesan atau kontak tidak valid." };
+  }
+
   try {
-    const payload: any = {
+    const payload: { message: string; contactIds: number[]; media?: { data: string; mimetype: string | null; fileName: string | null } } = {
       message: msgText,
       contactIds: [cId]
     };
@@ -58,17 +62,19 @@ async function sendMessage(payloadReq: {
     const res = await fetch(`${botApiUrl}/broadcast`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(25000),
     });
-    if (!res.ok) {
-      console.error("Failed to send message, status:", res.status);
-      throw new Error("Failed to send message. Please ensure whatsapp bot is running.");
+    const result = await res.json();
+    if (!res.ok || result.success !== true || result.sentCount !== 1) {
+      return { error: result.error || "Pesan gagal terkirim. Periksa koneksi WhatsApp." };
     }
   } catch (e) {
     console.error("Failed to send message:", e);
-    throw e;
+    return { error: "Pengiriman gagal atau melewati batas waktu. Periksa koneksi dan riwayat sebelum mencoba lagi." };
   }
   revalidatePath(`/contacts/${cId}`);
+  return { success: true };
 }
 
 export default async function ContactDetail({ params }: { params: Promise<{ id: string }> }) {

@@ -13,6 +13,7 @@ import { generateAIReply } from "./ai.js";
 import express from "express";
 import cors from "cors";
 import fs from "node:fs";
+import { withSendTimeout } from "./send-timeout.js";
 
 dotenv.config();
 
@@ -25,6 +26,7 @@ let syncContactsNow: (() => Promise<void>) | null = null;
 let historyResetInProgress: Promise<void> | null = null;
 
 let reconnectTimer: NodeJS.Timeout | null = null;
+let connecting = false;
 
 async function clearConversationHistory(trigger: "connect" | "disconnect") {
   if (historyResetInProgress) return historyResetInProgress;
@@ -65,10 +67,32 @@ async function resolveWaVersion(): Promise<[number, number, number] | undefined>
 }
 
 async function connectToWhatsApp() {
+  if (connecting) return;
+  connecting = true;
+  try {
+    await createWhatsAppConnection();
+  } catch (error) {
+    console.error("Failed to initialize WhatsApp connection:", error);
+    if (!reconnectTimer) reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      void connectToWhatsApp();
+    }, 5000);
+  } finally {
+    connecting = false;
+  }
+}
+
+async function createWhatsAppConnection() {
   if (reconnectTimer) {
     clearTimeout(reconnectTimer);
     reconnectTimer = null;
   }
+
+  const previousSocket = globalSock;
+  globalSock = null;
+  isConnected = false;
+  syncContactsNow = null;
+  previousSocket?.end(new Error("Replacing previous socket"));
 
   const { state, saveCreds } = await useMultiFileAuthState("auth_info_baileys");
   const version = await resolveWaVersion();
@@ -77,6 +101,7 @@ async function connectToWhatsApp() {
     ...(version ? { version } : {}),
     auth: state,
     browser: ["TH Bot", "Chrome", "1.0.0"],
+    defaultQueryTimeoutMs: 15000,
   });
   
   globalSock = sock;
@@ -84,6 +109,7 @@ async function connectToWhatsApp() {
   sock.ev.on("creds.update", saveCreds);
 
   sock.ev.on("connection.update", async (update) => {
+    if (globalSock !== sock) return;
     const { connection, lastDisconnect, qr } = update;
 
     // Jika ada QR Code baru dari Baileys, print ke terminal
@@ -95,9 +121,9 @@ async function connectToWhatsApp() {
     if (connection === "close") {
       isConnected = false;
       await clearConversationHistory("disconnect");
-      const shouldReconnect =
-        (lastDisconnect?.error as Boom)?.output?.statusCode !==
-        DisconnectReason.loggedOut;
+      const disconnectCode = (lastDisconnect?.error as Boom)?.output?.statusCode;
+      const shouldReconnect = disconnectCode !== DisconnectReason.loggedOut
+        && disconnectCode !== DisconnectReason.connectionReplaced;
       console.log(
         "connection closed due to ",
         lastDisconnect?.error,
@@ -112,6 +138,9 @@ async function connectToWhatsApp() {
             connectToWhatsApp();
           }, 3000);
         }
+      } else if (disconnectCode === DisconnectReason.connectionReplaced) {
+        // Do not fight another session in an endless reconnect loop or delete credentials.
+        console.error("WhatsApp session replaced. Automatic reconnect stopped; restart after resolving the competing session.");
       } else {
         // If logged out, delete session and restart
         console.log("Session invalid or logged out. Resetting...");
@@ -135,6 +164,8 @@ async function connectToWhatsApp() {
         }, 2000); // Beri jeda 2 detik agar file dilepas oleh sistem
       }
     } else if (connection === "open") {
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      reconnectTimer = null;
       isConnected = true;
       currentQR = null;
       await clearConversationHistory("connect");
@@ -431,9 +462,20 @@ app.post('/broadcast', async (req, res) => {
       return res.status(400).json({ error: "Message or media is required" });
     }
 
-    if (!globalSock) {
-      return res.status(503).json({ error: "WhatsApp socket not ready" });
+    if (contactIds !== undefined && (!Array.isArray(contactIds) || contactIds.length === 0
+      || contactIds.some((id: unknown) => !Number.isSafeInteger(id) || Number(id) <= 0))) {
+      return res.status(400).json({ error: "contactIds must contain positive integer IDs" });
     }
+    if (message !== undefined && typeof message !== "string") {
+      return res.status(400).json({ error: "message must be a string" });
+    }
+    if (media && (typeof media.data !== "string" || typeof media.mimetype !== "string")) {
+      return res.status(400).json({ error: "Invalid media payload" });
+    }
+    if (!globalSock || !isConnected) {
+      return res.status(503).json({ error: "WhatsApp belum terhubung. Periksa koneksi di dashboard." });
+    }
+    const sendingSocket = globalSock;
 
     let targetContacts: any[] = [];
     if (contactIds && contactIds.length > 0) {
@@ -445,22 +487,28 @@ app.post('/broadcast', async (req, res) => {
       targetContacts = await prisma.contact.findMany();
     }
 
+    if (targetContacts.length === 0) return res.status(404).json({ error: "Kontak tidak ditemukan" });
     let sentCount = 0;
+    let failedCount = 0;
     for (const contact of targetContacts) {
+      if (globalSock !== sendingSocket || !isConnected) {
+        failedCount += targetContacts.length - sentCount - failedCount;
+        break;
+      }
       const isGroup = contact.phoneNumber.includes('-') || contact.phoneNumber.length > 15;
       const remoteJid = isGroup ? `${contact.phoneNumber}@g.us` : `${contact.phoneNumber}@s.whatsapp.net`;
       try {
         if (media && media.data) {
           const buffer = Buffer.from(media.data, 'base64');
           if (media.mimetype.startsWith('image/')) {
-            await globalSock.sendMessage(remoteJid, { image: buffer, caption: message || "" });
+            await withSendTimeout(sendingSocket.sendMessage(remoteJid, { image: buffer, caption: message || "" }));
           } else if (media.mimetype.startsWith('video/')) {
-            await globalSock.sendMessage(remoteJid, { video: buffer, caption: message || "" });
+            await withSendTimeout(sendingSocket.sendMessage(remoteJid, { video: buffer, caption: message || "" }));
           } else {
-            await globalSock.sendMessage(remoteJid, { document: buffer, mimetype: media.mimetype, fileName: media.fileName, caption: message || "" });
+            await withSendTimeout(sendingSocket.sendMessage(remoteJid, { document: buffer, mimetype: media.mimetype, fileName: media.fileName, caption: message || "" }));
           }
         } else {
-          await globalSock.sendMessage(remoteJid, { text: message });
+          await withSendTimeout(sendingSocket.sendMessage(remoteJid, { text: message }));
         }
         
         // Simpan pesan ke history
@@ -475,10 +523,15 @@ app.post('/broadcast', async (req, res) => {
         // Delay sedikit agar tidak di-banned spam oleh WhatsApp
         await new Promise(r => setTimeout(r, 1000));
       } catch (e) {
+        failedCount++;
         console.error(`Failed to broadcast to ${contact.phoneNumber}:`, e);
       }
     }
 
+    if (failedCount > 0) {
+      return res.status(502).json({ success: false, sentCount, failedCount, totalTargets: targetContacts.length,
+        error: "Pengiriman gagal atau statusnya belum pasti. Periksa koneksi dan riwayat sebelum mencoba lagi." });
+    }
     res.json({ success: true, sentCount, totalTargets: targetContacts.length });
   } catch (error: any) {
     console.error("Broadcast Error:", error);
