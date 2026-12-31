@@ -1,14 +1,12 @@
-node_modules
-dist
-.git
-.gitignore
-.env*
-*.log
-*.db
-*.db-journal
-auth_info_baileys
-.next
-coverage
-debug-msg.js
-patch.js
-test-*.js
+# Only application build inputs enter the context; never send local/runtime data.
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!src/
+!src/**
+!prisma/
+!prisma/schema.prisma
+**/.env*
+**/*.key
+**/*.pem

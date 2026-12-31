@@ -1,7 +1,16 @@
+x-app-logging: &app-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   wa-bot:
     build: 
       context: ./whatsapp-bot
+      labels:
+        org.opencontainers.image.revision: "${DEPLOY_REVISION:-local}"
+    logging: *app-logging
     container_name: wa-bot
     restart: unless-stopped
     tty: true # Agar QR Code bisa dirender di log docker
@@ -24,6 +33,9 @@ services:
   wa-dashboard:
     build: 
       context: ./chat-dashboard
+      labels:
+        org.opencontainers.image.revision: "${DEPLOY_REVISION:-local}"
+    logging: *app-logging
     container_name: wa-dashboard
     restart: unless-stopped
     ports:
