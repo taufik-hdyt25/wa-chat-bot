@@ -137,10 +137,10 @@ export default async function ContactDetail({ params }: { params: Promise<{ id: 
             </div>
             <div>
               <h4 className="text-sm font-semibold text-blue-600 mb-2">AI Memories for this Contact:</h4>
-              <ul className="text-sm text-blue-200/70 space-y-2 list-disc list-inside">
+              <ul className="text-sm text-blue-800 space-y-2 list-disc list-inside">
                 {contact.memories.map(m => (
-                  <li key={m.id} className="flex items-center gap-2 group">
-                    <span>{m.content}</span>
+                  <li key={m.id} className="flex min-w-0 items-center gap-2 group">
+                    <span className="min-w-0 flex-1 break-words">{m.content}</span>
                     <form action={deleteMemoryAction}>
                       <input type="hidden" name="memoryId" value={m.id} />
                       <input type="hidden" name="contactId" value={contact.id} />
@@ -173,10 +173,10 @@ export default async function ContactDetail({ params }: { params: Promise<{ id: 
                       ? 'bg-emerald-100 text-slate-900 rounded-br-md'
                       : 'bg-white text-slate-700 border border-slate-200/70 rounded-bl-md'
                   }`}>
-                    <p className="text-[14px] sm:text-[15px] leading-relaxed whitespace-pre-wrap break-words">{msg.message}</p>
+                    <p className="text-[14px] sm:text-[15px] leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap break-words">{msg.message}</p>
                     
                     {/* Delete button (shows on hover) */}
-                    <div className={`absolute top-1/2 -translate-y-1/2 ${isMe ? 'left-[-40px]' : 'right-[-40px]'} opacity-0 group-hover:opacity-100 transition-opacity`}>
+                    <div className={`absolute top-1/2 -translate-y-1/2 ${isMe ? 'left-[-40px]' : 'right-[-40px]'} opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity`}>
                       <form action={deleteMessage}>
                         <input type="hidden" name="messageId" value={msg.id} />
                         <input type="hidden" name="contactId" value={contact.id} />

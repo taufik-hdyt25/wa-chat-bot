@@ -56,6 +56,10 @@ Di Dashboard ini Anda bisa:
 
 ---
 
+## Mobile UI baseline
+
+Semua halaman aplikasi diuji pada lebar 320/360/390/430px dan tablet/desktop. Input teks/textarea/select minimal 16px di mobile untuk mencegah focus zoom iOS; komponen tombol utama minimal 44px. Dialog memakai batas tinggi `100dvh` dan scroll internal; judul menyisakan ruang tombol tutup. Kartu koneksi menumpuk di mobile dan QR menyesuaikan lebar. Daftar kontak/broadcast/lampiran membatasi teks panjang pada area flex yang `min-width:0`. Jangan menutup overflow horizontal global untuk menutupi layout rusak. Baseline regression: `npm test` di dashboard.
+
 ## Status koneksi realtime
 
 Halaman pengaturan berlangganan WebSocket scope `connection` melalui tiket sesi 60 detik. Server langsung mengirim snapshot terbaru saat handshake, lalu push perubahan connect/disconnect/QR dari event Baileys. Tidak ada GET `/api/status` berkala atau fallback polling. Reconnect memakai exponential backoff, mengambil tiket baru dan snapshot ulang; status lama/QR dibersihkan jika transport terputus. QR hanya dikirim ke subscriber scope koneksi, bukan inbox/kontak. Endpoint GET status tetap tersedia untuk health check/manual, bukan timer UI.

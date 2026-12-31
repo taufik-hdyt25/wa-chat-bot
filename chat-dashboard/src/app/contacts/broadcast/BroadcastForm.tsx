@@ -96,7 +96,7 @@ export default function BroadcastForm({ contacts }: { contacts: any[] }) {
 
       <div>
         <label className="block text-sm font-medium text-slate-600 mb-2">Lampiran File (Opsional)</label>
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
           <Button 
             type="button" 
             variant="outline"
@@ -115,8 +115,8 @@ export default function BroadcastForm({ contacts }: { contacts: any[] }) {
             className="hidden"
           />
           {selectedFile && (
-            <div className="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-sm border border-slate-200">
-              <span className="text-sm text-slate-600 truncate max-w-[200px]">{selectedFile.name}</span>
+            <div className="flex min-w-0 max-w-full items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-sm border border-slate-200">
+              <span className="min-w-0 text-sm text-slate-600 truncate max-w-[200px]">{selectedFile.name}</span>
               <button type="button" onClick={() => setSelectedFile(null)} className="text-slate-500 hover:text-red-600 ml-1">
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -128,7 +128,7 @@ export default function BroadcastForm({ contacts }: { contacts: any[] }) {
       </div>
 
       <div>
-        <div className="flex items-center justify-between mb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <label className="block text-sm font-medium text-slate-600">Pilih Kontak ({selectedContacts.length} dipilih)</label>
           <button 
             type="button" 
@@ -149,11 +149,11 @@ export default function BroadcastForm({ contacts }: { contacts: any[] }) {
                   type="checkbox" 
                   checked={selectedContacts.includes(contact.id)}
                   onChange={() => handleSelectContact(contact.id)}
-                  className="w-4 h-4 rounded border-slate-600 bg-slate-700 text-blue-500 focus:ring-blue-500/50 focus:ring-offset-slate-900"
+                  className="h-5 w-5 shrink-0 rounded border-slate-600 bg-slate-700 text-blue-500 focus:ring-blue-500/50 focus:ring-offset-slate-900"
                 />
-                <div className="flex-1">
-                  <p className="font-medium text-slate-700">{contact.name || contact.phoneNumber}</p>
-                  <p className="text-xs text-slate-500">{contact.phoneNumber}</p>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium text-slate-700">{contact.name || contact.phoneNumber}</p>
+                  <p className="truncate text-xs text-slate-500">{contact.phoneNumber}</p>
                 </div>
               </label>
             ))

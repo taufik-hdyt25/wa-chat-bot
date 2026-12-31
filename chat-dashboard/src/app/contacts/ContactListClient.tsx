@@ -25,7 +25,7 @@ export default function ContactListClient({ contacts }: { contacts: any[] }) {
   const ContactCard = ({ contact }: { contact: any }) => (
     <Link href={`/contacts/${contact.id}`} className="block group">
       <div className="bg-slate-50 shadow-sm rounded-sm p-4 sm:p-6 group-hover:border-blue-500/50 group-hover:bg-white border border-slate-100/80 transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 sm:gap-0">
-        <div className="flex items-center gap-4 max-w-full">
+        <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4 max-w-full">
           {contact.profilePictureUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img 
@@ -39,8 +39,8 @@ export default function ContactListClient({ contacts }: { contacts: any[] }) {
             </div>
           )}
           <div className="min-w-0">
-            <h3 className="text-lg font-bold text-slate-900 flex flex-wrap items-center gap-2">
-              <span className="truncate">{contact.name || contact.phoneNumber}</span>
+            <h3 className="min-w-0 text-base sm:text-lg font-bold text-slate-900 flex flex-wrap items-center gap-2">
+              <span className="min-w-0 max-w-full truncate">{contact.name || contact.phoneNumber}</span>
               {contact.name && (
                 <span className="text-xs font-normal px-2 py-0.5 rounded-sm bg-slate-100 text-slate-500 border border-slate-200 truncate max-w-full">
                   {contact.phoneNumber}
@@ -79,7 +79,7 @@ export default function ContactListClient({ contacts }: { contacts: any[] }) {
   );
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-5 sm:gap-8">
       <div className="relative">
         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
           <svg className="w-5 h-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">

@@ -94,7 +94,7 @@ export default function SettingsForm({
             ) : filteredContacts.length === 0 ? (
               <p className="p-2 text-xs text-slate-500">Kontak tidak ditemukan.</p>
             ) : filteredContacts.map((contact) => (
-              <label key={contact.id} className="flex items-center gap-2 rounded px-2 py-1.5 hover:bg-white">
+              <label key={contact.id} className="flex min-h-11 min-w-0 items-center gap-2 rounded px-2 py-2 hover:bg-white">
                 <input
                   type="checkbox"
                   name="autoReplyContactIds"
@@ -106,8 +106,8 @@ export default function SettingsForm({
                       : current.filter((id) => id !== contact.id));
                   }}
                 />
-                <span className="truncate text-xs text-slate-700">{contact.name || contact.phoneNumber}</span>
-                {contact.name && <span className="ml-auto text-[10px] text-slate-400">{contact.phoneNumber}</span>}
+                <span className="min-w-0 flex-1 truncate text-sm text-slate-700">{contact.name || contact.phoneNumber}</span>
+                {contact.name && <span className="ml-auto hidden max-w-[45%] truncate text-xs text-slate-400 sm:inline">{contact.phoneNumber}</span>}
               </label>
             ))}
           </div>

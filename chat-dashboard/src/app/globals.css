@@ -126,5 +126,40 @@
   }
   html {
     @apply font-sans;
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 5rem;
+  }
+  body {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  main, form, fieldset {
+    min-width: 0;
+  }
+}
+
+/* Mobile form text stays >=16px to prevent iOS focus zoom. Do not hide overflow:
+   overflowing layouts must be fixed at their source instead of clipping content. */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+  textarea, select, [data-slot="select-trigger"] {
+    font-size: 1rem !important;
+  }
+  button, a, [role="switch"], input, textarea {
+    touch-action: manipulation;
+  }
+  [data-slot="button"], [data-slot="dialog-close"] {
+    min-height: 44px;
+  }
+  [data-slot="button"][data-size^="icon"], [data-slot="dialog-close"] {
+    min-width: 44px;
+  }
+  [data-slot="dialog-content"] {
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  [data-sonner-toaster] {
+    --width: min(356px, calc(100vw - 24px));
   }
 }

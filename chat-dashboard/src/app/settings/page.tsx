@@ -26,7 +26,7 @@ export default async function SettingsPage() {
           <h1 className="text-2xl font-bold text-slate-900 mb-2">Personal Writing Style</h1>
           <p className="text-slate-500 text-sm">Configure how TH Bot speaks and replies on your behalf.</p>
         </div>
-        <div className="bg-slate-50 shadow-sm border border-slate-100 rounded-3xl border border-slate-200 p-8 shadow-xl">
+        <div className="bg-slate-50 shadow-sm border border-slate-100 rounded-3xl border border-slate-200 p-4 sm:p-8 shadow-xl">
           <SettingsForm userStyle={userStyle} autoReplyEnabled={aiConfig.autoReplyEnabled}
             autoReplyScope={aiConfig.autoReplyScope as 'all' | 'selected'} autoReplyContactIds={aiConfig.autoReplyContactIds}
             contacts={contacts} updateAction={updateSettings} />

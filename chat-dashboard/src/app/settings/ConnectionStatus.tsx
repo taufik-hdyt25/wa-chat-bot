@@ -11,7 +11,7 @@ export default function ConnectionStatus() {
 
 
   return (
-    <div className="bg-slate-50 shadow-sm rounded-sm border border-slate-200 p-8 shadow-xl mb-10">
+    <div className="bg-slate-50 shadow-sm rounded-sm border border-slate-200 p-4 sm:p-8 shadow-xl mb-6 sm:mb-10">
       <h2 className="text-xl font-bold text-slate-900 mb-4">WhatsApp Connection</h2>
       
       {error ? (
@@ -22,8 +22,8 @@ export default function ConnectionStatus() {
       ) : status ? (
         <div className="flex flex-col items-center sm:items-start">
           {status.connected ? (
-            <div className="flex items-center justify-between bg-green-100 text-green-700 px-6 py-5 rounded-sm border border-green-200 w-full">
-              <div className="flex items-center gap-4">
+            <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center justify-between bg-green-100 text-green-700 px-4 py-4 sm:px-6 sm:py-5 rounded-sm border border-green-200 w-full">
+              <div className="flex min-w-0 items-center gap-3 sm:gap-4">
                 <div className="bg-green-500/20 p-2 rounded-sm">
                   <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
@@ -53,10 +53,10 @@ export default function ConnectionStatus() {
             </div>
           ) : showQR ? (
             status.qr ? (
-              <div className="flex flex-col items-center w-full bg-slate-50 rounded-sm p-8 border border-slate-200">
+              <div className="flex flex-col items-center w-full bg-slate-50 rounded-sm p-4 sm:p-8 border border-slate-200">
                 <p className="text-slate-600 mb-6 text-center font-medium">Scan this QR code with your WhatsApp to connect your bot.</p>
-                <div className="bg-white p-4 rounded-sm shadow-2xl">
-                  <QRCode value={status.qr} size={256} />
+                <div className="h-auto w-full max-w-[256px] bg-white p-3 rounded-sm shadow-2xl">
+                  <QRCode value={status.qr} size={256} style={{ width: '100%', height: 'auto' }} />
                 </div>
                 <div className="flex items-center gap-2 mt-6 text-slate-500">
                   <span className="relative flex h-3 w-3">
@@ -88,7 +88,7 @@ export default function ConnectionStatus() {
                 <p className="font-bold text-lg text-slate-900">Not Connected</p>
                 <p className="text-sm text-slate-500 mt-1">Click the button to scan QR code and connect to WhatsApp.</p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <button 
                   onClick={async () => {
                     const toastId = toast.loading("Restarting connection...");
