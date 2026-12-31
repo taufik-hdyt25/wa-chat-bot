@@ -6,10 +6,10 @@ import { registerChatActions } from '../dist/chat-actions.js';
 
 const secret='test-dashboard-key';
 async function api(t,db,sock) {
- const app=express();const events=[];registerChatActions(app,db,()=>sock,e=>events.push(e),secret);
+ const app=express();app.use(express.json());const events=[];registerChatActions(app,db,()=>sock,e=>events.push(e),secret);
  const server=app.listen(0,'127.0.0.1');await new Promise(r=>server.once('listening',r));
  t.after(()=>new Promise(r=>server.close(r)));
- return {events,request:(path,method='POST',authenticated=true)=>fetch(`http://127.0.0.1:${server.address().port}/dashboard/chats/${path}`,{method,headers:authenticated?{'x-dashboard-key':secret}:{}})};
+ return {events,request:(path,method='POST',authenticated=true,payload)=>fetch(`http://127.0.0.1:${server.address().port}/dashboard/chats/${path}`,{method,headers:{'Content-Type':'application/json',...(authenticated?{'x-dashboard-key':secret}:{})},...(payload===undefined?{}:{body:JSON.stringify(payload)})})};
 }
 async function incoming(db){
  const c=await db.contact.create({data:{phoneNumber:'6281234567890',unreadCount:1,relationship:'preserve'}});
@@ -77,4 +77,26 @@ test('legacy rows without WhatsApp keys are not claimed to have synced read stat
  const db=await database(t);const{c}=await incoming(db);await db.message.updateMany({data:{waMessageId:null}});
  const{request}=await api(t,db,{});assert.equal((await request(`${c.id}/read`)).status,409);
  assert.equal((await db.contact.findUniqueOrThrow({where:{id:c.id}})).unreadCount,1);
+});
+
+test('contact auto reply toggle changes only its mode and broadcasts the contact change',async t=>{
+ const db=await database(t);const{c}=await incoming(db);const{request,events}=await api(t,db,null);
+ assert.equal((await request(`${c.id}/auto-reply`,'POST',true,{enabled:false})).status,200);
+ let row=await db.contact.findUniqueOrThrow({where:{id:c.id}});assert.equal(row.aiMode,'manual');assert.equal(row.relationship,'preserve');assert.equal(row.unreadCount,1);
+ assert.equal((await request(`${c.id}/auto-reply`,'POST',true,{enabled:true})).status,200);
+ row=await db.contact.findUniqueOrThrow({where:{id:c.id}});assert.equal(row.aiMode,'auto_reply');
+ assert.equal(events.length,2);assert.deepEqual(events[0],{type:'chat',contactId:c.id});
+});
+
+test('contact toggle rejects unauthenticated requests and non-boolean values',async t=>{
+ const db=await database(t);const{c}=await incoming(db);const{request}=await api(t,db,null);
+ assert.equal((await request(`${c.id}/auto-reply`,'POST',false,{enabled:false})).status,401);
+ for(const enabled of ['true',1,null])assert.equal((await request(`${c.id}/auto-reply`,'POST',true,{enabled})).status,400);
+ assert.equal((await db.contact.findUniqueOrThrow({where:{id:c.id}})).aiMode,'auto_reply');
+});
+
+test('global config refresh requires authentication and invalidates all realtime subscribers',async t=>{
+ const db=await database(t);const{request,events}=await api(t,db,null);
+ assert.equal((await request('config-refresh','POST',false)).status,401);assert.deepEqual(events,[]);
+ assert.equal((await request('config-refresh')).status,200);assert.deepEqual(events,[{type:'reset'}]);
 });

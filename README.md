@@ -56,6 +56,14 @@ Di Dashboard ini Anda bisa:
 
 ---
 
+## Auto Reply: default aman & kontrol kontak
+
+- Sakelar umum default **OFF** pada konfigurasi bawaan. File hilang/rusak atau nilai selain boolean `true` juga dianggap OFF; pengaktifan berikutnya harus eksplisit dari pengguna, bukan otomatis saat startup.
+- Header detail menyediakan switch **Auto Reply kontak** tanpa menambah baris header terpisah. Switch menyimpan `aiMode` (`manual` saat OFF, `auto_reply` saat ON), tanpa mengubah konfigurasi umum, relasi, atau memori. Perubahan dipush ke tab lain lewat WebSocket.
+- Sakelar umum adalah master: mode kontak ON tidak dapat melewati global OFF atau daftar target terpilih. Header menampilkan Global OFF/di luar target agar izin kontak tidak disalahartikan sebagai bot aktif.
+- Bot memeriksa ulang global, target, mode kontak, dan keberadaan pesan tepat sebelum mengirim draft yang sempat menunggu delay. Mematikan Auto Reply membatalkan balasan yang belum mulai dikirim; pesan yang sudah diserahkan ke WhatsApp tidak bisa ditarik kembali lewat switch.
+- Halaman general memakai normalisasi fail-closed dan penyimpanan file atomik setelah profil berhasil disimpan. Mutasi pengaturan memerlukan sesi, dan endpoint internal switch kontak memerlukan shared key serta nilai boolean valid.
+
 ## Hapus chat & status WhatsApp
 
 - Ikon hapus di home meminta konfirmasi, lalu menghapus pesan, draft terkait, dan ringkasan percakapan lokal secara transaksional. Kontak, pengaturan AI, memori AI, dan pesan di WhatsApp tidak dihapus. Chat muncul kembali saat ada pesan baru. Semua tab mendapat event WS `chat`.

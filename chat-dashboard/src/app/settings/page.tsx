@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma';
-import { readFileSync } from 'node:fs';
+import { readAiConfig } from '@/lib/ai-config';
 import AppHeader from '@/components/AppHeader';
 import ConnectionStatus from './ConnectionStatus';
 import SettingsForm from './SettingsForm';
@@ -11,10 +11,7 @@ export default async function SettingsPage() {
   let userStyle = await prisma.userStyle.findFirst();
   if (!userStyle) userStyle = await prisma.userStyle.create({ data: {} });
 
-  let aiConfig = { autoReplyEnabled: false, autoReplyScope: 'all', autoReplyContactIds: [] as number[] };
-  try {
-    aiConfig = { ...aiConfig, ...JSON.parse(readFileSync('/app/prisma/ai-config.json', 'utf8')) };
-  } catch {}
+  const aiConfig = readAiConfig();
   const contacts = await prisma.contact.findMany({
     select: { id: true, name: true, phoneNumber: true },
     orderBy: { updatedAt: 'desc' },

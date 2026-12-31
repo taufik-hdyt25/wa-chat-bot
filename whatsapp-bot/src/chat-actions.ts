@@ -5,11 +5,31 @@ import { resolveContactJid } from './contact-address.js';
 import { withSendTimeout } from './send-timeout.js';
 
 export function registerChatActions(app: Express, db: PrismaClient,
-  socket: () => WASocket | null, publish: (event: { type: 'chat'; contactId: number }) => void,
+  socket: () => WASocket | null, publish: (event: { type: 'chat'; contactId: number } | { type: 'reset' }) => void,
   secret: string) {
   app.use('/dashboard/chats', (req, res, next) => {
     if (!secret || req.headers['x-dashboard-key'] !== secret) return res.status(401).json({ error: 'Unauthorized' });
     next();
+  });
+
+  app.post('/dashboard/chats/config-refresh', (_req, res) => {
+    publish({ type: 'reset' });
+    return res.json({ success: true });
+  });
+
+  app.post('/dashboard/chats/:id/auto-reply', async (req, res) => {
+    const id = Number(req.params.id);
+    const enabled = req.body?.enabled;
+    if (!Number.isSafeInteger(id) || id <= 0 || typeof enabled !== 'boolean') {
+      return res.status(400).json({ error: 'Invalid contact or enabled value' });
+    }
+    try {
+      const found = await db.contact.findUnique({ where: { id }, select: { id: true } });
+      if (!found) return res.status(404).json({ error: 'Contact not found' });
+      await db.contact.update({ where: { id }, data: { aiMode: enabled ? 'auto_reply' : 'manual' } });
+      publish({ type: 'chat', contactId: id });
+      return res.json({ success: true, enabled });
+    } catch { return res.status(500).json({ error: 'Pengaturan Auto Reply belum tersimpan.' }); }
   });
 
   app.delete('/dashboard/chats/:id', async (req, res) => {

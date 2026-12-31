@@ -2,9 +2,13 @@
 
 import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
-import { writeFileSync } from "node:fs";
+import { cookies } from 'next/headers';
+import { AUTH_COOKIE_NAME, isValidSession } from '@/lib/auth';
+import { writeAiConfig } from '@/lib/ai-config';
+import { notifyAiConfigChanged } from '@/lib/dashboard-chat';
 
 export async function updateSettings(formData: FormData) {
+  if (!isValidSession((await cookies()).get(AUTH_COOKIE_NAME)?.value)) throw new Error('Unauthorized');
   try {
     const rawMin = parseInt(formData.get("replyDelayMin") as string, 10);
     const rawMax = parseInt(formData.get("replyDelayMax") as string, 10);
@@ -19,7 +23,6 @@ export async function updateSettings(formData: FormData) {
     const autoReplyContactIds = rawContactIds
       ? rawContactIds.split(",").map((value) => Number(value.trim())).filter((id) => Number.isInteger(id) && id > 0)
       : [];
-    writeFileSync("/app/prisma/ai-config.json", JSON.stringify({ autoReplyEnabled, autoReplyScope, autoReplyContactIds }, null, 2));
 
     let userStyle = await prisma.userStyle.findFirst();
     if (!userStyle) {
@@ -55,7 +58,11 @@ export async function updateSettings(formData: FormData) {
       },
     });
 
+    writeAiConfig({ autoReplyEnabled, autoReplyScope, autoReplyContactIds });
+    await notifyAiConfigChanged();
     revalidatePath("/settings");
+    revalidatePath('/logs');
+    revalidatePath('/contacts/[id]', 'page');
     return { success: true };
   } catch (error: any) {
     console.error("Failed to update AI settings:", error);

@@ -1,20 +1,9 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
 import AppHeader from '@/components/AppHeader';
-import { readFileSync } from "node:fs";
+import { readAiConfig } from '@/lib/ai-config';
 
 export const dynamic = "force-dynamic";
-
-function readAiConfig() {
-  try {
-    return JSON.parse(readFileSync("/app/prisma/ai-config.json", "utf8")) as {
-      autoReplyEnabled?: boolean;
-      autoReplyScope?: "all" | "selected";
-    };
-  } catch {
-    return { autoReplyEnabled: false, autoReplyScope: "all" as const };
-  }
-}
 
 export default async function Logs() {
   const [contactsCount, messagesCount, sentRepliesCount, activeConversations] = await Promise.all([

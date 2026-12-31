@@ -18,6 +18,7 @@ import { attachRealtime } from "./realtime.js";
 import { resolveContactJid, contactStorageKey } from "./contact-address.js";
 import { WhatsAppMessageState } from './message-state.js';
 import { registerChatActions } from './chat-actions.js';
+import { normalizeAiConfig, canAutoReply, type AiConfig } from './ai-policy.js';
 
 dotenv.config();
 
@@ -277,7 +278,7 @@ async function createWhatsAppConnection() {
               console.log(`[Auto reply skipped] Kontak ${contact.name || contact.phoneNumber} (ID ${contact.id}) tidak termasuk kontak terpilih.`);
             }
 
-            if (!isFromMe && aiConfig.autoReplyEnabled && contactAllowed) {
+            if (!isFromMe && canAutoReply(aiConfig, contact.id, contact.aiMode)) {
               if (contact.aiMode === "suggest_reply" || contact.aiMode === "auto_reply") {
                 console.log(`Auto reply ke ${contact.phoneNumber}...`);
                 const startTime = Date.now();
@@ -336,6 +337,13 @@ async function createWhatsAppConnection() {
                       await new Promise((r) => setTimeout(r, remainingDelayMs));
                     }
 
+                    // Re-check the master switch, target, and contact after asynchronous draft/delay work.
+                    const latestContact = await prisma.contact.findUnique({ where: { id: contact.id } });
+                    const messageStillExists = await prisma.message.count({ where: { id: savedMessage.id } });
+                    if (!latestContact || !messageStillExists || !canAutoReply(readAiConfig(), contact.id, latestContact.aiMode)) {
+                      await sock.sendPresenceUpdate('paused', remoteJid).catch(() => {});
+                      continue;
+                    }
                     const sentReply = await sock.sendMessage(resolvedRemoteJid, { text: draft });
 
                     if (shouldSimulateTyping) {
@@ -616,24 +624,6 @@ app.post('/restart', (req, res) => {
 
 
 const AI_CONFIG_PATH = "/app/prisma/ai-config.json";
-type AiConfig = {
-  autoReplyEnabled: boolean;
-  autoReplyScope: "all" | "selected";
-  autoReplyContactIds: number[];
-};
-
-function normalizeAiConfig(value: any): AiConfig {
-  const scope = value?.autoReplyScope === "selected" ? "selected" : "all";
-  const ids = Array.isArray(value?.autoReplyContactIds)
-    ? value.autoReplyContactIds.map(Number).filter((id: number) => Number.isInteger(id) && id > 0)
-    : [];
-  return {
-    autoReplyEnabled: value?.autoReplyEnabled === true,
-    autoReplyScope: scope,
-    autoReplyContactIds: Array.from(new Set(ids)),
-  };
-}
-
 function readAiConfig(): AiConfig {
   try {
     const raw = fs.readFileSync(AI_CONFIG_PATH, "utf8");
